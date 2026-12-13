@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="modulepreload" href="app.js?v=20261127183739">
+<link rel="modulepreload" href="app.js?v=20261213135629">
 <link rel="modulepreload" href="firebase.js">
 <link rel="modulepreload" href="qr.js">
 <link rel="modulepreload" href="xlsx.js">
@@ -688,11 +688,17 @@ nav.sections button:not(.nav-main){font-size:14px}
 .cnt-in{display:flex;gap:8px}.cnt-in input{flex:1;min-width:0;font-size:17px}
 .cnt-add{white-space:nowrap}
 .esub{font-weight:700;font-size:13.5px;margin:12px 0 6px}.esub small{font-weight:500;color:var(--muted)}
+
+/* v26 ligação à Central */
+.central-link{display:inline-flex;align-items:center;gap:6px;margin-right:10px;padding:7px 11px;border-radius:9px;border:1px solid var(--line);color:var(--text);text-decoration:none;font-weight:600;font-size:13px;background:var(--surface)}
+.central-link:hover{border-color:var(--accent);color:var(--accent)}
+@media (max-width:900px){.central-link{display:none}}
+a.mm-item{text-decoration:none}
 </style>
 </head>
 <body>
 <div id="root"><div class="auth"><div class="auth-card"><p class="auth-p">A carregar…</p></div></div></div>
 <noscript>Esta app precisa de JavaScript.</noscript>
-<script type="module" src="app.js?v=20261127183739"></script>
+<script type="module" src="app.js?v=20261213135629"></script>
 </body>
 </html>

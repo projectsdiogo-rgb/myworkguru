@@ -15,6 +15,7 @@ App para organizar o local de trabalho: mapa dos tanques, limpezas semanais, tra
 | `firebase.js` | Ligação ao Firebase (configuração pública) |
 | `ficha.html` | Ficha pública de um tanque (`ficha.html?t=R5`) — é o que abre o QR code |
 | `qrs.html` | Folha A4 com os QR codes dos tanques R1–R12, pronta a imprimir |
+| `central.html` | Central para o computador: consultar tudo o que foi registado na app (filtros por período e tanque) e exportar para Excel. Usa o mesmo login e os mesmos dados |
 | `qr.js` | Gerador de QR codes |
 | `firestore.rules` | Regras de segurança — copiar para Firebase → Firestore → Regras |
 | `manifest.webmanifest`, `icon-*` | Para instalar no ecrã do telemóvel |

@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261127183739";
+var APP_VERSION="20261213135629";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -320,7 +320,7 @@ function render(){
   root.innerHTML='<div class="app">'+
    '<header class="top"><div class="brand"><img class="logo-mark" src="logo-mark.svg" alt="" width="34" height="34">MyWorkGuru</div>'+
     '<nav class="sections">'+TABS.map(function(t){return (t.k==="lt"?'<span class="nav-sep"></span>':'')+'<button data-tab="'+t.k+'"'+(t.k==="mapa"?' class="nav-main"':'')+'>'+(t.k==="mapa"?MAP_ICON:'')+t.label+(t.k==="lt"?'<span class="nbadge" data-nb style="display:none"></span>':'')+(t.k==="racoes"?'<span class="nbadge low" data-nf style="display:none"></span>':'')+(t.k==="posturas"?'<span class="nbadge spawnb" data-ns style="display:none"></span>':'')+'</button>'}).join("")+'</nav>'+
-    '<div class="spacer"></div><div class="savestate" id="save"><i></i><span>A ligar…</span></div>'+
+    '<div class="spacer"></div><a class="central-link" href="central.html" target="_blank" rel="noopener" title="Consultar e exportar para Excel (computador)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Central</a><div class="savestate" id="save"><i></i><span>A ligar…</span></div>'+
     '<button class="userbtn" id="userBtn" title="Conta"><span class="uav">'+esc(((me&&me.name)||"?").trim().charAt(0).toUpperCase())+'</span><span class="unm">'+esc((me&&me.name)||"")+(readOnly?' · só leitura':'')+'</span><span class="nbadge low" data-nt style="display:none"></span></button>'+
     '<button class="iconbtn" id="themeBtn" title="Tema claro/escuro"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button></header>'+
    '<main id="view"></main>'+
@@ -342,7 +342,7 @@ function openMore(){
   var m=$("moremenu");if(m){m.remove();return}
   m=document.createElement("div");m.id="moremenu";
   m.innerHTML='<div class="mm-back"></div><div class="mm-sheet" role="menu"><div class="mm-grab"></div>'+MORE_TABS.map(function(k){var t=TABS.filter(function(x){return x.k===k})[0];
-    return '<button class="mm-item'+(ui.tab===k?' on':'')+'" data-go="'+k+'"><span class="mm-ic">'+t.icon+'</span><span class="mm-tx"><b>'+t.label+'</b><small>'+MORE_DESC[k]+'</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>'}).join("")+'</div>';
+    return '<button class="mm-item'+(ui.tab===k?' on':'')+'" data-go="'+k+'"><span class="mm-ic">'+t.icon+'</span><span class="mm-tx"><b>'+t.label+'</b><small>'+MORE_DESC[k]+'</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>'}).join("")+'<a class="mm-item" href="central.html" target="_blank" rel="noopener"><span class="mm-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="mm-tx"><b>Central</b><small>Consultar tudo e exportar para Excel (melhor no computador)</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></a></div>';
   document.body.appendChild(m);requestAnimationFrame(function(){m.classList.add("open")});
   function close(){m.classList.remove("open");setTimeout(function(){m.remove()},200)}
   m.querySelector(".mm-back").onclick=close;

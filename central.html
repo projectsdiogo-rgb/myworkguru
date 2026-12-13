@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e7c86">
+<title>MyWorkGuru · Central</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="modulepreload" href="firebase.js">
+<link rel="modulepreload" href="xlsx.js">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5f7;--surface:#fff;--surface2:#eef1f4;--line:#dde2e8;--text:#14202b;--muted:#5d6b78;--accent:#0e7c86;--accent2:#e6f4f5;--ok:#1f9d55;--warn:#d9801a;--alert:#d64545;--spawn:#e2558a;
+  --font:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;--display:'Space Grotesk',var(--font);--r:14px;--shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.05);color-scheme:light}
+[data-theme="dark"]{--bg:#0c1218;--surface:#131c24;--surface2:#1a2530;--line:#25323e;--text:#e6edf3;--muted:#8d9cab;--accent:#2bb3bd;--accent2:#14303a;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:10px;padding:9px 14px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:var(--surface);color:var(--text);border:1px solid var(--line)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn[disabled]{opacity:.5;cursor:default}
+input,select{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:8px 10px;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+.muted{color:var(--muted)}
+
+/* layout */
+.app{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+aside.side{background:var(--surface);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}
+.brand img{width:34px;height:34px;border-radius:9px}
+.brand b{display:block;font-family:var(--display);font-size:17px;line-height:1.1}.brand span{font-size:11.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.nav-h{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:12px 10px 4px}
+.nav{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:8px 10px;border-radius:9px;text-align:left;cursor:pointer;color:var(--text);font-weight:500}
+.nav svg{flex:none;color:var(--muted)}
+.nav:hover{background:var(--surface2)}
+.nav.on{background:var(--accent2);color:var(--accent);font-weight:600}.nav.on svg{color:var(--accent)}
+.nav .c{margin-left:auto;font-size:11.5px;color:var(--muted);font-weight:600}
+.side .foot{margin-top:auto;padding:12px 6px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.who{display:flex;align-items:center;gap:8px;font-size:13px}.who i{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700}
+.sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}.sync::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.sync.off::before{background:var(--warn)}
+
+main{min-width:0;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top .grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.top label{font-size:12px;color:var(--muted);font-weight:600}
+.seg{display:inline-flex;background:var(--surface2);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.top .sp{flex:1}
+.content{padding:22px 24px 40px;max-width:1500px;width:100%}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.ph h1{font-family:var(--display);font-size:26px;margin:0}.ph p{margin:2px 0 0;color:var(--muted)}
+.ph .act{display:flex;gap:8px;flex-wrap:wrap}
+
+/* cartões */
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:22px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);cursor:pointer;text-align:left;color:var(--text)}
+.kpi:hover{border-color:var(--accent)}
+.kpi span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-family:var(--display);font-size:28px;margin-top:2px}
+.kpi small{color:var(--muted);font-size:12px}
+.kpi.al b{color:var(--alert)}.kpi.sp b{color:var(--spawn)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}
+.panel-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.panel-h h2{font-size:15px;margin:0;font-weight:700}.panel-h .n{color:var(--muted);font-weight:600;font-size:12.5px;margin-left:6px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:1100px){.cols2{grid-template-columns:1fr}}
+
+/* tabela */
+.tw{overflow:auto;max-height:calc(100vh - 260px)}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
+thead th{position:sticky;top:0;background:var(--surface2);text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none;z-index:1}
+thead th.num,td.num{text-align:right}
+thead th .ar{opacity:.4;margin-left:3px}thead th.sorted .ar{opacity:1;color:var(--accent)}
+tbody td{padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody td.wrap{white-space:normal;min-width:200px;max-width:420px}
+tbody tr:hover td{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+td.tk{font-weight:700}
+.good{color:var(--ok);font-weight:600}.mid{color:var(--warn);font-weight:600}.bad{color:var(--alert);font-weight:600}
+.pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600;background:var(--surface2)}
+.pill.in{background:#e3f6ea;color:#16794a}.pill.out{background:#fde8e8;color:#b42318}.pill.adj{background:#eef1f4;color:var(--muted)}
+[data-theme="dark"] .pill.in{background:#123222;color:#7ee2a8}[data-theme="dark"] .pill.out{background:#3a1717;color:#ff9b9b}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.search{min-width:200px}
+.note{font-size:12.5px;color:var(--muted);padding:10px 16px;border-top:1px solid var(--line);background:var(--surface2)}
+.grid-tbl td.v{text-align:center}
+.grid-tbl td.v.low{background:color-mix(in srgb,var(--alert) 14%,transparent);color:var(--alert);font-weight:700}
+.bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#14202b;color:#fff;padding:10px 16px;border-radius:10px;font-weight:500;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+
+/* login */
+.auth{min-height:100vh;display:grid;place-items:center;padding:20px}
+.auth .box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px;width:min(400px,100%);box-shadow:var(--shadow)}
+.auth h1{font-family:var(--display);margin:10px 0 4px;font-size:24px}.auth p{color:var(--muted);margin:0 0 18px}
+.auth .f{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}.auth label{font-size:12px;font-weight:600;color:var(--muted)}
+.auth .err{color:var(--alert);font-size:13px;min-height:18px;margin:4px 0}
+@media (max-width:860px){.app{grid-template-columns:1fr}aside.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.side .nav-h,.side .foot{display:none}.nav{width:auto}}
+</style>
+</head>
+<body>
+<div id="root"><div class="auth"><div class="box"><p>A carregar…</p></div></div></div>
+<script type="module">
+import { FB } from "./firebase.js";
+import { makeXlsx } from "./xlsx.js";
+
+/* ================= Tanques (a mesma lista que a app usa em app.js) ================= */
+const TANKS = [];
+for (let i = 1; i <= 12; i++) TANKS.push({ id: "R" + i, label: "R" + i, group: "R" });
+for (let i = 1; i <= 11; i++) TANKS.push({ id: "Text" + i, label: "Text " + i, group: "Text" });
+for (let i = 1; i <= 8; i++) TANKS.push({ id: "P" + i, label: "P" + i, group: "P" });
+[1, 2, 3, 4, 5, 7, 8, 9, 10, 11].forEach(i => TANKS.push({ id: "PP" + i, label: "PP" + i, group: "PP" }));
+const BYID = {}; TANKS.forEach((t, i) => { t.ord = i; BYID[t.id] = t; });
+const GROUPS = { R: "Interiores (R)", Text: "Exteriores Text", P: "Exteriores P", PP: "Exteriores PP" };
+const OUTL = { banco: "Banco alimentar", externo: "Tanque fora do mapa", pessoa: "Levado por pessoa", outro: "Outro destino" };
+const MES_L = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/* ================= Utilitários ================= */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = (v, d = 1) => v == null || !isFinite(v) ? "" : (+v).toLocaleString("pt-PT", { maximumFractionDigits: d });
+const p2 = (n) => (n < 10 ? "0" : "") + n;
+const dkey = (t) => { const d = new Date(t); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+const fD = (t) => t ? new Date(t).toLocaleDateString("pt-PT") : "";
+const fDT = (t) => t ? new Date(t).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+const fT = (t) => t ? new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : "";
+const dayStart = (k) => new Date(k + "T00:00:00").getTime();
+const dayEnd = (k) => new Date(k + "T23:59:59.999").getTime();
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+
+/* Cálculos das recolhas de ovos (iguais aos da app) */
+function eggCalc(L) {
+  const r = {}, n = (v) => v == null || v === "" ? null : +v;
+  const epg = n(L.epg), gV = n(L.gV), gI = n(L.gI), gInc = n(L.gInc) != null ? n(L.gInc) : gV;
+  r.gTot = gV != null || gI != null ? (gV || 0) + (gI || 0) : null; r.viabPeso = r.gTot ? (gV || 0) / r.gTot * 100 : null;
+  const cV = n(L.cV), cI = n(L.cI); r.cTot = cV != null || cI != null ? (cV || 0) + (cI || 0) : null; r.viabLupa = r.cTot ? (cV || 0) / r.cTot * 100 : null;
+  r.viab = r.viabPeso != null ? r.viabPeso : r.viabLupa; r.ovosV = epg != null && gV != null ? epg * gV : null; r.gInc = gInc;
+  r.esperadas = epg != null && gInc != null ? epg * gInc : null;
+  const e = L.ecl || {}, ec = e.counts || []; r.eN = ec.length; r.eMean = ec.length ? ec.reduce((a, b) => a + b, 0) / ec.length : null;
+  r.eclodidas = r.eMean != null && n(e.vol) != null ? r.eMean * n(e.vol) * 1000 : null; r.tEcl = r.eclodidas != null && r.esperadas ? r.eclodidas / r.esperadas * 100 : null;
+  const s = L.sob || {}, sc = s.counts || []; r.sN = sc.length; r.sMean = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null;
+  r.larvas = r.sMean != null && n(s.vol) != null ? r.sMean * n(s.vol) * 1000 : null; r.tSob = r.larvas != null && r.eclodidas ? r.larvas / r.eclodidas * 100 : null;
+  return r;
+}
+const oxyHas = (r) => !!r && (r.o2 != null || r.sat != null || r.temp != null);
+const alItems = (a) => { const o = {}; if (a && a.items) Object.keys(a.items).forEach(k => { const g = a.items[k]; if (g != null && g > 0) o[k] = g; }); return o; };
+const rateCls = (v, good, ok) => v == null ? "" : v >= good ? "good" : v >= ok ? "mid" : "bad";
+
+/* ================= Estado ================= */
+const S = { tanks: {}, fichas: {}, feeds: [], diario: {}, moves: [], transfers: [], foods: null, ready: {} };
+const UI = Object.assign({ sec: "resumo", preset: "mes", from: "", to: "", grp: "", tank: "", q: "", sort: {}, oxyView: "lista", oxyParam: "o2", theme: null }, lsGet("mwg_central") || {});
+let me = null, unsubs = [], periodUnsubs = [], loadedFrom = null;
+function saveUI() { lsSet("mwg_central", { sec: UI.sec, preset: UI.preset, from: UI.from, to: UI.to, grp: UI.grp, tank: UI.tank, oxyView: UI.oxyView, oxyParam: UI.oxyParam, theme: UI.theme }); }
+function applyTheme() { const t = UI.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); document.documentElement.dataset.theme = t; }
+applyTheme();
+
+function setPreset(p) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  if (p === "mes") { UI.from = dkey(new Date(y, m, 1)); UI.to = dkey(now); }
+  else if (p === "mesant") { UI.from = dkey(new Date(y, m - 1, 1)); UI.to = dkey(new Date(y, m, 0)); }
+  else if (p === "7d") { UI.from = dkey(Date.now() - 6 * 864e5); UI.to = dkey(now); }
+  else if (p === "30d") { UI.from = dkey(Date.now() - 29 * 864e5); UI.to = dkey(now); }
+  else if (p === "ano") { UI.from = dkey(new Date(y, 0, 1)); UI.to = dkey(now); }
+  UI.preset = p;
+}
+if (!UI.from || UI.preset !== "custom") setPreset(UI.preset || "mes");
+const inPeriod = (t) => t >= dayStart(UI.from) && t <= dayEnd(UI.to);
+const tankOk = (id) => BYID[id] && (!UI.tank || UI.tank === id) && (!UI.grp || BYID[id].group === UI.grp);
+const sp = (id) => (S.tanks[id] && S.tanks[id].species) || "";
+const periodLabel = () => fD(dayStart(UI.from)) + " a " + fD(dayStart(UI.to));
+
+/* ================= Ligação aos dados (os mesmos da app) ================= */
+function startData() {
+  unsubs.forEach(u => u()); unsubs = [];
+  const L = (path, fn) => unsubs.push(FB.onSnapshot(FB.collection(FB.db, path), fn, (e) => console.warn(path, e)));
+  L("tanks", s => { s.forEach(d => { S.tanks[d.id] = d.data(); }); s.docChanges && s.docChanges().forEach(c => { if (c.type === "removed") delete S.tanks[c.doc.id]; }); S.ready.tanks = 1; render(); });
+  L("fichas", s => { S.fichas = {}; s.forEach(d => { S.fichas[d.id] = d.data(); }); render(); });
+  L("feeds", s => { S.feeds = s.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.name || "").localeCompare(b.name || "")); render(); });
+  FB.getDoc(FB.doc(FB.db, "diario/_config")).then(s => { S.foods = s.exists() && s.data().foods ? s.data().foods : null; render(); }).catch(() => { });
+  loadPeriod(true);
+}
+/* Registos diários, movimentos de ração e transferências: só o período escolhido (poupa leituras) */
+function loadPeriod(force) {
+  if (!force && loadedFrom && UI.from >= loadedFrom) return;
+  periodUnsubs.forEach(u => u()); periodUnsubs = []; loadedFrom = UI.from; S.ready.period = 0;
+  const from = UI.from, t0 = dayStart(from);
+  periodUnsubs.push(FB.onSnapshot(FB.query(FB.collection(FB.db, "diario"), FB.where("d", ">=", from)), s => { S.diario = {}; s.forEach(d => { const x = d.data(); if (x.d) S.diario[x.d] = x; }); S.ready.period = 1; render(); }, e => console.warn(e)));
+  periodUnsubs.push(FB.onSnapshot(FB.query(FB.collection(FB.db, "feedMoves"), FB.where("t", ">=", t0)), s => { S.moves = s.docs.map(d => Object.assign({ id: d.id }, d.data())); render(); }, e => console.warn(e)));
+  periodUnsubs.push(FB.onSnapshot(FB.query(FB.collection(FB.db, "transfers"), FB.where("t", ">=", t0)), s => { S.transfers = s.docs.map(d => Object.assign({ id: d.id }, d.data())); render(); }, e => console.warn(e)));
+}
+
+/* ================= Secções: cada uma devolve colunas + linhas (o que se vê é o que se exporta) ================= */
+const C = (k, label, o) => Object.assign({ k, label }, o || {});
+const SECTIONS = [
+  { k: "resumo", label: "Resumo", grp: "Geral", icon: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>' },
+  { k: "atividade", label: "Atividade", grp: "Geral", icon: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>' },
+  { k: "oxigenio", label: "Oxigénio e temperatura", grp: "Registos diários", icon: '<circle cx="8" cy="15" r="4"/><circle cx="16.5" cy="8.5" r="3"/><circle cx="18" cy="17" r="1.6"/>' },
+  { k: "alimentacao", label: "Alimentação", grp: "Registos diários", icon: '<circle cx="7" cy="8" r="1.6"/><circle cx="13" cy="6" r="1.6"/><circle cx="10" cy="13" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="13" cy="18" r="1.6"/>' },
+  { k: "limpezas", label: "Limpezas", grp: "Tanques", icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
+  { k: "tratamentos", label: "Tratamentos", grp: "Tanques", icon: '<path d="M10 2v7.5L4.5 19A2 2 0 0 0 6.2 22h11.6a2 2 0 0 0 1.7-3L14 9.5V2M8.5 2h7M7 16h10"/>' },
+  { k: "posturas", label: "Posturas e ovos", grp: "Tanques", icon: '<ellipse cx="8.5" cy="14" rx="4.5" ry="5.5"/><ellipse cx="16.5" cy="8.5" rx="3.5" ry="4.5"/><ellipse cx="17" cy="18.5" rx="2.5" ry="3"/>' },
+  { k: "pesagens", label: "Pesagens", grp: "Tanques", icon: '<path d="M6 7h12l2 13H4z"/><circle cx="12" cy="5" r="2"/>' },
+  { k: "transferencias", label: "Transferências", grp: "Tanques", icon: '<path d="M7 7h13l-4-4M17 17H4l4 4"/>' },
+  { k: "stock", label: "Stock de rações", grp: "Stock", icon: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>' },
+];
+const ICO = (p) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+
+function diaryDays() { return Object.values(S.diario).filter(d => d.d >= UI.from && d.d <= UI.to).sort((a, b) => a.d < b.d ? -1 : 1); }
+const dayTs = (k) => new Date(k + "T12:00:00").getTime();
+
+function data_oxigenio() {
+  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("o2", "O₂ (mg/L)", { num: 2 }), C("sat", "Saturação (%)", { num: 1 }), C("temp", "Temperatura (°C)", { num: 1 }), C("hora", "Hora"), C("by", "Registado por")];
+  const rows = [];
+  diaryDays().forEach(d => Object.keys(d.r || {}).forEach(id => { const r = d.r[id]; if (!oxyHas(r) || !tankOk(id)) return; rows.push({ t: dayTs(d.d), tank: id, sp: r.sp || sp(id), o2: r.o2, sat: r.sat, temp: r.temp, hora: fT(r.t), by: r.by || "", _low: (r.o2 != null && r.o2 < 5) || (r.sat != null && r.sat < 70) }); }));
+  return { cols, rows };
+}
+function data_alimentacao() {
+  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("food", "Alimento"), C("g", "Gramas", { num: 0 }), C("by", "Registado por")];
+  const rows = [];
+  diaryDays().forEach(d => Object.keys(d.al || {}).forEach(id => { if (!tankOk(id)) return; const a = d.al[id], it = alItems(a); Object.keys(it).forEach(f => rows.push({ t: dayTs(d.d), tank: id, sp: sp(id), food: f, g: it[f], by: a.by || "" })); }));
+  return { cols, rows };
+}
+function data_limpezas() {
+  const cols = [C("t", "Data e hora", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("sem", "Semana")];
+  const rows = [];
+  Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; (S.tanks[id].cleans || []).forEach(t => { if (t && inPeriod(t)) rows.push({ t, tank: id, sp: sp(id), sem: "Semana de " + fD(weekStart(t)) }); }); });
+  return { cols, rows };
+}
+function weekStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
+function data_tratamentos() {
+  const cols = [C("t", "Início", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("product", "Produto"), C("dose", "Dose"), C("water", "Água desligada (min)", { num: 0 }), C("state", "Estado"), C("notes", "Notas", { wrap: 1 })];
+  const rows = [];
+  Object.keys(S.tanks).forEach(id => {
+    if (!tankOk(id)) return; const td = S.tanks[id];
+    const all = (td.treatments || []).slice(); if (td.treat) all.push(Object.assign({ _active: 1 }, td.treat));
+    all.forEach(x => { if (!x.start || !inPeriod(x.start)) return; rows.push({ t: x.start, tank: id, sp: sp(id), product: x.product || "", dose: x.dose || "", water: x.waterMin || 0, state: x._active ? "Água desligada agora" : x.cancelled ? "Cancelado" : "Concluído", notes: x.notes || "" }); });
+  });
+  return { cols, rows };
+}
+function data_posturas() {
+  const cols = [C("t", "Recolha", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("phase", "Fase"), C("vl", "Viab. à lupa (%)", { num: 1, rate: [70, 50] }), C("vp", "Viab. por peso (%)", { num: 1, rate: [70, 50] }), C("epg", "Ovos em 1 g", { num: 0 }), C("gV", "g viáveis", { num: 1 }), C("gI", "g inviáveis", { num: 1 }), C("ovosV", "Ovos viáveis (est.)", { num: 0 }), C("gInc", "g incubados", { num: 1 }), C("esp", "Larvas esperadas", { num: 0 }), C("ecl", "Larvas eclodidas", { num: 0 }), C("tEcl", "Taxa de eclosão (%)", { num: 1, rate: [70, 40] }), C("lar", "Larvas (boca aberta)", { num: 0 }), C("tSob", "Sobrevivência (%)", { num: 1, rate: [60, 30] }), C("by", "Por")];
+  const rows = [];
+  Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; (S.tanks[id].eggLots || []).forEach(L => { if (!inPeriod(L.t)) return; const c = eggCalc(L); rows.push({ t: L.t, tank: id, sp: sp(id), phase: L.phase || "", vl: c.viabLupa, vp: c.viabPeso, epg: L.epg, gV: L.gV, gI: L.gI, ovosV: c.ovosV, gInc: c.gInc, esp: c.esperadas, ecl: c.eclodidas, tEcl: c.tEcl, lar: c.larvas, tSob: c.tSob, by: L.by || "" }); }); });
+  return { cols, rows };
+}
+function data_desovas() {
+  const cols = [C("start", "Início", { type: "datetime" }), C("end", "Fim", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("days", "Dias", { num: 0 }), C("state", "Estado"), C("note", "Nota", { wrap: 1 })];
+  const rows = [], a = dayStart(UI.from), b = dayEnd(UI.to);
+  Object.keys(S.tanks).forEach(id => {
+    if (!tankOk(id)) return; const td = S.tanks[id];
+    if (td.spawn && td.spawn.since && td.spawn.since <= b) rows.push({ start: td.spawn.since, end: null, tank: id, sp: sp(id), days: Math.floor((Date.now() - td.spawn.since) / 864e5) + 1, state: "Em desova", note: td.spawn.note || "" });
+    (td.spawns || []).forEach(s => { if (s.end >= a && s.start <= b) rows.push({ start: s.start, end: s.end, tank: id, sp: sp(id), days: Math.floor((s.end - s.start) / 864e5) + 1, state: "Terminada", note: s.note || "" }); });
+  });
+  return { cols, rows };
+}
+function data_pesagens() {
+  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("w", "Peso médio (g)", { num: 1 }), C("l", "Tamanho médio (cm)", { num: 1 }), C("n", "Amostra (nº)", { num: 0 }), C("by", "Por")];
+  const rows = [];
+  Object.keys(S.fichas).forEach(id => { if (!tankOk(id)) return; const f = S.fichas[id]; (f.pesagens || []).forEach(w => { if (inPeriod(w.t)) rows.push({ t: w.t, tank: id, sp: f.species || sp(id), w: w.weight || null, l: w.length || null, n: w.n || null, by: w.by || "" }); }); });
+  return { cols, rows };
+}
+function data_transferencias() {
+  const cols = [C("t", "Data", { type: "datetime" }), C("from", "Origem", { tk: 1 }), C("to", "Destino"), C("sp", "Espécie"), C("qty", "Nº de peixes", { num: 0 }), C("kg", "Peso (kg)", { num: 1 }), C("notes", "Notas", { wrap: 1 }), C("by", "Por")];
+  const rows = S.transfers.filter(x => inPeriod(x.t) && (tankOk(x.from) || (x.to && tankOk(x.to)) || (!UI.tank && !UI.grp))).map(x => ({ t: x.t, from: BYID[x.from] ? BYID[x.from].label : x.from || "", to: x.to ? (BYID[x.to] ? BYID[x.to].label : x.to) : (OUTL[x.out] || "Saída") + (x.outDetail ? " — " + x.outDetail : ""), sp: x.species || "", qty: x.qty || null, kg: x.kg || null, notes: x.notes || "", by: x.by || "" }));
+  return { cols, rows };
+}
+function moveType(m) { return m.note === "Acerto de contagem" ? "Acerto" : m.kg >= 0 ? "Entrada" : "Retirada"; }
+function data_movimentos() {
+  const cols = [C("t", "Data", { type: "datetime" }), C("name", "Ração"), C("type", "Tipo", { pill: 1 }), C("kg", "kg", { num: 1 }), C("bags", "Sacos", { num: 1 }), C("dest", "Destino"), C("note", "Nota", { wrap: 1 }), C("after", "Stock depois (kg)", { num: 1 }), C("by", "Por")];
+  const rows = S.moves.filter(m => inPeriod(m.t) && (!UI.tank || m.dest === UI.tank) && (!UI.grp || !m.dest || (BYID[m.dest] && BYID[m.dest].group === UI.grp))).map(m => ({ t: m.t, name: m.name || "", type: moveType(m), kg: m.kg, bags: m.bags || null, dest: m.dest || "", note: m.note || "", after: m.after, by: m.by || "" }));
+  return { cols, rows };
+}
+function data_stockatual() {
+  const cols = [C("name", "Ração"), C("bag", "Saco (kg)", { num: 1 }), C("stock", "Stock (kg)", { num: 1 }), C("bags", "Sacos (aprox.)", { num: 1 }), C("min", "Mínimo (kg)", { num: 1 }), C("state", "Estado")];
+  const rows = S.feeds.map(f => ({ name: f.name || "", bag: f.bagKg || null, stock: f.stockKg || 0, bags: f.bagKg ? (f.stockKg || 0) / f.bagKg : null, min: f.minKg || null, state: f.minKg && f.stockKg <= f.minKg ? "Stock baixo" : "OK" }));
+  return { cols, rows };
+}
+function data_consumo() {
+  const months = []; let d = new Date(dayStart(UI.from)); d.setDate(1); const end = dayStart(UI.to);
+  while (d.getTime() <= end && months.length < 24) { months.push(d.getFullYear() + "-" + p2(d.getMonth() + 1)); d.setMonth(d.getMonth() + 1); }
+  const cols = [C("name", "Ração")].concat(months.map(m => C(m, MES_L[+m.slice(5) - 1].slice(0, 3) + " " + m.slice(2, 4) + " (kg)", { num: 1 }))).concat([C("tot", "Total (kg)", { num: 1 })]);
+  const rows = S.feeds.map(f => { const r = { name: f.name || "" }; let tot = 0; months.forEach(m => { const v = (f.use || {})[m] || 0; r[m] = v || null; tot += v; }); r.tot = tot || null; return r; }).filter(r => r.tot);
+  return { cols, rows };
+}
+function data_atividade() {
+  const cols = [C("t", "Data e hora", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("text", "Registo", { wrap: 1 }), C("by", "Por")];
+  const rows = [];
+  Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; (S.tanks[id].log || []).forEach(e => { if (inPeriod(e.t)) rows.push({ t: e.t, tank: id, text: e.text || "", by: e.by || "" }); }); });
+  return { cols, rows };
+}
+
+/* ================= Tabela genérica (ordenar, procurar, exportar) ================= */
+function cellText(c, v) {
+  if (v == null || v === "") return "";
+  if (c.type === "date") return fD(v); if (c.type === "datetime") return fDT(v);
+  if (c.num != null) return nf(v, c.num);
+  if (c.tk) return BYID[v] ? BYID[v].label : v;
+  return String(v);
+}
+function prep(key, D) {
+  const q = (UI.q || "").trim().toLowerCase(); let rows = D.rows;
+  if (q) rows = rows.filter(r => D.cols.some(c => cellText(c, r[c.k]).toLowerCase().includes(q)));
+  const s = UI.sort[key] || { k: D.cols[0].k, dir: D.cols[0].type ? -1 : 1 };
+  const col = D.cols.find(c => c.k === s.k) || D.cols[0];
+  rows = rows.slice().sort((a, b) => {
+    let x = a[col.k], y = b[col.k];
+    if (col.tk) { x = BYID[x] ? BYID[x].ord : 999; y = BYID[y] ? BYID[y].ord : 999; }
+    if (x == null || x === "") return 1; if (y == null || y === "") return -1;
+    return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "pt", { numeric: true })) * s.dir;
+  });
+  return { rows, s };
+}
+function tableHTML(key, D, opts = {}) {
+  const { rows, s } = prep(key, D), max = opts.max || 1000;
+  if (!rows.length) return `<div class="empty">${opts.empty || "Sem registos no período e filtros escolhidos."}</div>`;
+  return `<div class="tw"${opts.h ? ` style="max-height:${opts.h}"` : ""}><table><thead><tr>${D.cols.map(c => `<th data-sort="${key}|${c.k}" class="${c.num != null ? "num" : ""}${s.k === c.k ? " sorted" : ""}">${esc(c.label)}<span class="ar">${s.k === c.k ? (s.dir > 0 ? "▲" : "▼") : "↕"}</span></th>`).join("")}</tr></thead><tbody>${rows.slice(0, max).map(r => `<tr>${D.cols.map(c => {
+    const v = r[c.k], t = esc(cellText(c, v)); let cls = c.num != null ? "num" : ""; if (c.tk) cls += " tk"; if (c.wrap) cls += " wrap"; if (c.rate) cls += " " + rateCls(v, c.rate[0], c.rate[1]);
+    if (r._low && (c.k === "o2" || c.k === "sat")) cls += " bad";
+    return `<td class="${cls}">${c.pill ? `<span class="pill ${v === "Entrada" ? "in" : v === "Retirada" ? "out" : "adj"}">${t}</span>` : t}</td>`;
+  }).join("")}</tr>`).join("")}</tbody></table></div>${rows.length > max ? `<div class="note">A mostrar ${max} de ${rows.length} linhas. O Excel inclui todas.</div>` : ""}`;
+}
+function sheetFrom(name, D, key) {
+  const rows = key ? prep(key, D).rows : D.rows;
+  return { name, widths: D.cols.map(c => c.wrap ? 40 : c.type === "datetime" ? 17 : c.type ? 12 : Math.max(10, Math.min(24, c.label.length + 2))), rows: [D.cols.map(c => c.label)].concat(rows.map(r => D.cols.map(c => { const v = r[c.k]; if (v == null || v === "") return ""; if (c.type === "datetime") return { datetime: v }; if (c.type) return { date: v }; if (c.tk) return BYID[v] ? BYID[v].label : v; if (c.num != null) return typeof v === "number" ? Math.round(v * Math.pow(10, c.num)) / Math.pow(10, c.num) : v; return v; }))) };
+}
+function download(sheets, fname) {
+  const blob = makeXlsx(sheets), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); toast("Excel descarregado: " + fname);
+}
+const fnamePart = () => UI.from + "_a_" + UI.to + (UI.tank ? "_" + UI.tank : UI.grp ? "_" + UI.grp : "");
+
+/* ================= Excel no formato do trabalho (uma folha por tanque: oxigénio + alimentação) ================= */
+function exportWorkFormat() {
+  const foods = S.foods || ["22mm Sparus", "7mmSH Sparos", "7mm seca Sparos", "Mar-17 Vitalis Repro", "Mar-9 Vitalis Prima", "Mar-22 Vitalis Prima", "Mar-9 Vitalis Repro", "Pota", "Cavala", "Douradinhas", "Carapau", "Sardinha", "8mm Skretting", "—", "Mexilhão", "Poliquetas"];
+  const month = UI.from.slice(0, 7), mp = month.split("-"), dim = new Date(+mp[0], +mp[1], 0).getDate();
+  const days = Object.values(S.diario).filter(d => d.d.slice(0, 7) === month), byDay = {}; days.forEach(d => byDay[+d.d.slice(8, 10)] = d);
+  const ids = {}, extra = {};
+  days.forEach(d => { Object.keys(d.r || {}).forEach(id => { if (oxyHas(d.r[id]) && tankOk(id)) ids[id] = 1; }); Object.keys(d.al || {}).forEach(id => { const it = alItems(d.al[id]); if (Object.keys(it).length && tankOk(id)) { ids[id] = 1; Object.keys(it).forEach(f => { if (!foods.includes(f)) extra[f] = 1; }); } }); });
+  const cols = Object.keys(ids).filter(id => BYID[id]).sort((a, b) => BYID[a].ord - BYID[b].ord);
+  if (!cols.length) { toast("Não há registos diários em " + MES_L[+mp[1] - 1] + " " + mp[0]); return; }
+  const F = foods.concat(Object.keys(extra)), mes = "Mês : " + MES_L[+mp[1] - 1].charAt(0).toUpperCase() + MES_L[+mp[1] - 1].slice(1) + " " + mp[0];
+  const sheets = cols.map(id => {
+    const t = BYID[id], f = S.fichas[id] || {}, spn = f.sci || f.species || sp(id), H = (v) => ({ v, s: 4 });
+    const rows = [[H("TANQUE:"), H(""), H(t.label), H("Lote:"), H(f.lote || ""), H("")].concat(F.map(() => H(""))), [H("ESPÉCIE:"), H(""), { v: spn, s: 5 }, H(""), H(""), H("")].concat(F.map((x, i) => i === 0 ? { v: mes, s: 5 } : H(""))), [], ["", { v: "Ração: " + (f.feed || ""), s: 9 }], ["", "", "", "", "", "", { v: "Alimento (g)", s: 9 }],
+      ["Dia", "N.º Ind", "O2mg/l", "O2Sat %", "T.ºC", "Sat% calculada"].concat(F.map(x => x === "—" ? "" : x)).map(h => ({ v: h, s: 6 }))];
+    const tot = F.map(() => 0);
+    for (let i = 1; i <= dim; i++) { const dd = byDay[i] || {}, r = (dd.r || {})[id] || {}, it = alItems((dd.al || {})[id]); rows.push([{ v: i, s: 7 }, { v: "", s: 8 }, { v: r.o2 ?? "", s: 8 }, { v: r.sat ?? "", s: 8 }, { v: r.temp ?? "", s: 8 }, { v: "", s: 8 }].concat(F.map((x, j) => { const g = x === "—" ? null : it[x]; if (g) tot[j] += g; return { v: g || "", s: 8 }; }))); }
+    rows.push([{ v: "Total", s: 6 }, { v: "", s: 6 }, { v: "", s: 6 }, { v: "", s: 6 }, { v: "", s: 6 }, { v: "", s: 6 }].concat(tot.map((g, j) => ({ v: F[j] === "—" || !g ? "" : g, s: 6 }))));
+    return { name: t.label, plain: true, widths: [8, 9, 10, 10, 9, 14].concat(F.map(x => x === "—" ? 6 : Math.max(11, Math.min(22, x.length + 2)))), rows };
+  });
+  download(sheets, "Registos_diarios_" + month + ".xlsx");
+}
+function exportAll() {
+  const parts = [["Oxigénio", data_oxigenio(), "oxigenio"], ["Alimentação", data_alimentacao(), "alimentacao"], ["Limpezas", data_limpezas(), "limpezas"], ["Tratamentos", data_tratamentos(), "tratamentos"], ["Recolhas de ovos", data_posturas(), "posturas"], ["Desovas", data_desovas()], ["Pesagens", data_pesagens(), "pesagens"], ["Transferências", data_transferencias(), "transferencias"], ["Movimentos de ração", data_movimentos(), "stock"], ["Stock atual", data_stockatual()], ["Consumo mensal", data_consumo()], ["Atividade", data_atividade(), "atividade"]];
+  const sheets = parts.filter(p => p[1].rows.length).map(p => sheetFrom(p[0], p[1], p[2]));
+  if (!sheets.length) { toast("Não há registos no período escolhido."); return; }
+  sheets.unshift({ name: "Resumo", widths: [32, 16], rows: [["MyWorkGuru — exportação", ""], ["Período", periodLabel()], ["Tanques", UI.tank ? BYID[UI.tank].label : UI.grp ? GROUPS[UI.grp] : "Todos"], ["Gerado em", fDT(Date.now())], ["", ""]].concat(parts.map(p => [p[0], p[1].rows.length])) });
+  download(sheets, "MyWorkGuru_" + fnamePart() + ".xlsx");
+}
+
+/* ================= Vistas ================= */
+function panel(title, key, D, extra = "", opts = {}) {
+  return `<div class="panel"><div class="panel-h"><h2>${title}<span class="n">${prep(key, D).rows.length}</span></h2><div class="tools">${extra}<button class="btn ghost sm" data-xls="${key}">${XLS} Exportar Excel</button></div></div>${tableHTML(key, D, opts)}</div>`;
+}
+const XLS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l6 6M15 13l-6 6"/></svg>';
+const SECDATA = { oxigenio: ["Oxigénio e temperatura", data_oxigenio], alimentacao: ["Alimentação", data_alimentacao], limpezas: ["Limpezas", data_limpezas], tratamentos: ["Tratamentos", data_tratamentos], posturas: ["Recolhas de ovos", data_posturas], desovas: ["Desovas", data_desovas], pesagens: ["Pesagens", data_pesagens], transferencias: ["Transferências", data_transferencias], movimentos: ["Movimentos de ração", data_movimentos], stockatual: ["Stock atual", data_stockatual], consumo: ["Consumo mensal", data_consumo], atividade: ["Atividade", data_atividade] };
+
+function viewResumo() {
+  const ox = data_oxigenio(), al = data_alimentacao(), cl = data_limpezas(), tr = data_tratamentos(), po = data_posturas(), de = data_desovas(), tf = data_transferencias(), mv = data_movimentos(), pe = data_pesagens();
+  const low = ox.rows.filter(r => r._low), kgOut = -mv.rows.filter(r => r.type === "Retirada").reduce((a, r) => a + r.kg, 0), gFood = al.rows.reduce((a, r) => a + r.g, 0);
+  const daysOx = new Set(ox.rows.map(r => r.t)).size, spawning = de.rows.filter(r => r.state === "Em desova").length, lowStock = S.feeds.filter(f => f.minKg && f.stockKg <= f.minKg).length;
+  const K = (k, label, val, sub, cls = "") => `<button class="kpi ${cls}" data-go="${k}"><span>${label}</span><b>${val}</b><small>${sub}</small></button>`;
+  const recent = data_atividade(); recent.rows.sort((a, b) => b.t - a.t);
+  return `<div class="ph"><div><h1>Resumo</h1><p>${periodLabel()} · ${UI.tank ? BYID[UI.tank].label : UI.grp ? GROUPS[UI.grp] : "todos os tanques"}</p></div><div class="act"><button class="btn ghost" id="x-work">${XLS} Excel do trabalho (${MES_L[+UI.from.slice(5, 7) - 1]})</button><button class="btn" id="x-all">${XLS} Exportar tudo do período</button></div></div>
+  <div class="kpis">
+    ${K("oxigenio", "Registos de oxigénio", ox.rows.length, daysOx + (daysOx === 1 ? " dia com registos" : " dias com registos"))}
+    ${K("oxigenio", "Oxigénio baixo", low.length, "O₂ < 5 mg/L ou sat. < 70%", low.length ? "al" : "")}
+    ${K("alimentacao", "Alimento dado", nf(gFood / 1000, 1) + " kg", al.rows.length + " registos")}
+    ${K("limpezas", "Limpezas", cl.rows.length, "no período")}
+    ${K("tratamentos", "Tratamentos", tr.rows.length, [...new Set(tr.rows.map(r => r.product))].join(", ") || "—")}
+    ${K("posturas", "Em desova agora", spawning, po.rows.length + " recolhas de ovos no período", spawning ? "sp" : "")}
+    ${K("pesagens", "Pesagens", pe.rows.length, "nas fichas")}
+    ${K("transferencias", "Transferências", tf.rows.length, nf(tf.rows.reduce((a, r) => a + (r.qty || 0), 0), 0) + " peixes")}
+    ${K("stock", "Ração retirada", nf(kgOut, 1) + " kg", lowStock ? lowStock + (lowStock === 1 ? " ração com stock baixo" : " rações com stock baixo") : "stock sem alertas", lowStock ? "al" : "")}
+  </div>
+  <div class="cols2">
+    ${low.length ? panel("Alertas de oxigénio", "oxigenio", { cols: ox.cols, rows: low }, "", { h: "380px" }) : `<div class="panel"><div class="panel-h"><h2>Alertas de oxigénio</h2></div><div class="empty">Sem valores de oxigénio baixos no período. 👍</div></div>`}
+    ${panel("Atividade recente", "atividade", { cols: recent.cols, rows: recent.rows.slice(0, 40) }, "", { h: "380px" })}
+  </div>`;
+}
+function viewSection(k) {
+  if (k === "resumo") return viewResumo();
+  const head = (title, sub, act = "") => `<div class="ph"><div><h1>${title}</h1><p>${sub}</p></div><div class="act">${act}</div></div>`;
+  const per = periodLabel();
+  if (k === "oxigenio") {
+    const D = data_oxigenio();
+    let body;
+    if (UI.oxyView === "grelha") {
+      const days = [...new Set(D.rows.map(r => r.t))].sort((a, b) => a - b), tanks = [...new Set(D.rows.map(r => r.tank))].sort((a, b) => BYID[a].ord - BYID[b].ord), m = {};
+      D.rows.forEach(r => { m[r.t + "|" + r.tank] = r; });
+      const P = UI.oxyParam, dec = P === "o2" ? 2 : 1;
+      body = days.length ? `<div class="tw"><table class="grid-tbl"><thead><tr><th>Data</th>${tanks.map(t => `<th class="num">${esc(BYID[t].label)}</th>`).join("")}</tr></thead><tbody>${days.map(d => `<tr><td>${fD(d)}</td>${tanks.map(t => { const r = m[d + "|" + t]; const v = r ? r[P] : null; const low = r && ((P === "o2" && v != null && v < 5) || (P === "sat" && v != null && v < 70)); return `<td class="v${low ? " low" : ""}">${v != null ? nf(v, dec) : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">Sem registos no período.</div>`;
+      body = `<div class="panel"><div class="panel-h"><h2>Dias × tanques</h2><div class="tools"><div class="seg">${[["o2", "O₂ mg/L"], ["sat", "Saturação %"], ["temp", "Temperatura °C"]].map(p => `<button data-op="${p[0]}" class="${UI.oxyParam === p[0] ? "on" : ""}">${p[1]}</button>`).join("")}</div><button class="btn ghost sm" id="x-grid">${XLS} Exportar Excel</button></div></div>${body}</div>`;
+    } else body = panel("Registos", "oxigenio", D);
+    return head("Oxigénio e temperatura", per + " · registos da manhã feitos na app", `<div class="seg"><button data-ov="lista" class="${UI.oxyView !== "grelha" ? "on" : ""}">Lista</button><button data-ov="grelha" class="${UI.oxyView === "grelha" ? "on" : ""}">Dias × tanques</button></div><button class="btn" id="x-work">${XLS} Excel do trabalho</button>`) + body;
+  }
+  if (k === "alimentacao") {
+    const D = data_alimentacao(), foods = {}, tanks = {};
+    D.rows.forEach(r => { foods[r.food] = (foods[r.food] || 0) + r.g; tanks[r.tank] = (tanks[r.tank] || 0) + r.g; });
+    const FD = { cols: [C("food", "Alimento"), C("kg", "Total (kg)", { num: 2 }), C("pct", "% do total", { num: 0 })], rows: [] }, tot = Object.values(foods).reduce((a, b) => a + b, 0);
+    Object.keys(foods).forEach(f => FD.rows.push({ food: f, kg: foods[f] / 1000, pct: tot ? foods[f] / tot * 100 : 0 }));
+    const TD = { cols: [C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("kg", "Total (kg)", { num: 2 })], rows: Object.keys(tanks).map(t => ({ tank: t, sp: sp(t), kg: tanks[t] / 1000 })) };
+    return head("Alimentação", per + " · gramas dadas por tanque, registadas na app", `<button class="btn" id="x-work">${XLS} Excel do trabalho</button>`) +
+      `<div class="cols2">${panel("Total por alimento", "al_food", FD, "", { h: "320px" })}${panel("Total por tanque", "al_tank", TD, "", { h: "320px" })}</div>` + panel("Registos", "alimentacao", D);
+  }
+  if (k === "limpezas") {
+    const D = data_limpezas(), per_t = {};
+    D.rows.forEach(r => { per_t[r.tank] = per_t[r.tank] || { n: 0, last: 0 }; per_t[r.tank].n++; per_t[r.tank].last = Math.max(per_t[r.tank].last, r.t); });
+    const SD = { cols: [C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("n", "Limpezas", { num: 0 }), C("last", "Última", { type: "datetime" })], rows: TANKS.filter(t => tankOk(t.id) && (S.tanks[t.id] || {}).status !== "empty").map(t => ({ tank: t.id, sp: sp(t.id), n: per_t[t.id] ? per_t[t.id].n : 0, last: per_t[t.id] ? per_t[t.id].last : null })) };
+    return head("Limpezas", per) + `<div class="cols2">${panel("Por tanque", "cl_tank", SD, "", { h: "520px" })}${panel("Todas as limpezas", "limpezas", D, "", { h: "520px" })}</div><p class="muted" style="font-size:12.5px">A app guarda as últimas 30 limpezas de cada tanque. O histórico completo está na folha Google.</p>`;
+  }
+  if (k === "tratamentos") return head("Tratamentos", per) + panel("Tratamentos", "tratamentos", data_tratamentos());
+  if (k === "posturas") return head("Posturas e recolhas de ovos", per + " · viabilidade, eclosão e sobrevivência calculadas como na app") + panel("Desovas", "desovas", data_desovas(), "", { h: "300px" }) + panel("Recolhas de ovos", "posturas", data_posturas());
+  if (k === "pesagens") return head("Pesagens", per + " · registadas nas fichas dos tanques") + panel("Pesagens", "pesagens", data_pesagens());
+  if (k === "transferencias") return head("Transferências", per) + panel("Transferências", "transferencias", data_transferencias());
+  if (k === "stock") return head("Stock de rações", per) + `<div class="cols2">${panel("Stock atual", "stockatual", data_stockatual(), "", { h: "360px" })}${panel("Consumo mensal (retiradas)", "consumo", data_consumo(), "", { h: "360px" })}</div>` + panel("Movimentos", "movimentos", data_movimentos());
+  if (k === "atividade") return head("Atividade", per + " · tudo o que ficou no histórico dos tanques") + panel("Atividade", "atividade", data_atividade());
+  return "";
+}
+
+/* ================= Esqueleto da página ================= */
+function shell() {
+  let g = "";
+  $("root").innerHTML = `<div class="app"><aside class="side"><div class="brand"><img src="icon-192.png" alt=""><div><b>MyWorkGuru</b><span>Central</span></div></div>
+    ${SECTIONS.map(s => { const h = s.grp !== g ? `<div class="nav-h">${s.grp}</div>` : ""; g = s.grp; return h + `<button class="nav" data-sec="${s.k}">${ICO(s.icon)}<span>${s.label}</span><span class="c" data-cnt="${s.k}"></span></button>`; }).join("")}
+    <div class="foot"><div class="who"><i>${esc((me.name || "?").charAt(0).toUpperCase())}</i><div><b>${esc(me.name || "")}</b><div class="muted" style="font-size:12px">${me.role === "viewer" ? "Só leitura" : me.admin ? "Administrador" : "Editor"}</div></div></div>
+    <div class="sync" id="sync">Sincronizado com a app</div><a class="btn ghost sm" href="./" style="justify-content:center">Abrir a app</a>
+    <div style="display:flex;gap:6px"><button class="btn ghost sm" id="theme" style="flex:1;justify-content:center">${UI.theme === "dark" ? "☀ Claro" : "☾ Escuro"}</button><button class="btn ghost sm" id="logout" style="flex:1;justify-content:center">Sair</button></div></div></aside>
+  <main><div class="top">
+    <div class="grp"><label>Período</label><div class="seg" id="presets">${[["7d", "7 dias"], ["30d", "30 dias"], ["mes", "Este mês"], ["mesant", "Mês anterior"], ["ano", "Este ano"]].map(p => `<button data-pre="${p[0]}">${p[1]}</button>`).join("")}</div>
+      <input type="date" id="from"> <span class="muted">a</span> <input type="date" id="to"></div>
+    <div class="grp"><label>Tanques</label><select id="grp"><option value="">Todos</option>${Object.keys(GROUPS).map(k => `<option value="${k}">${GROUPS[k]}</option>`).join("")}</select>
+      <select id="tank"><option value="">Qualquer tanque</option>${TANKS.map(t => `<option value="${t.id}">${t.label}</option>`).join("")}</select></div>
+    <div class="sp"></div><input type="search" id="q" class="search" placeholder="Procurar nas tabelas…">
+  </div><div class="content" id="content"></div></main></div>`;
+  document.querySelectorAll("[data-sec]").forEach(b => b.onclick = () => { UI.sec = b.dataset.sec; saveUI(); render(); window.scrollTo(0, 0); });
+  document.querySelectorAll("[data-pre]").forEach(b => b.onclick = () => { setPreset(b.dataset.pre); saveUI(); loadPeriod(); render(); });
+  $("from").onchange = $("to").onchange = () => { let f = $("from").value, t = $("to").value; if (!f || !t) return; if (f > t) [f, t] = [t, f]; UI.from = f; UI.to = t; UI.preset = "custom"; saveUI(); loadPeriod(); render(); };
+  $("grp").onchange = () => { UI.grp = $("grp").value; if (UI.tank && UI.grp && BYID[UI.tank].group !== UI.grp) UI.tank = ""; saveUI(); render(); };
+  $("tank").onchange = () => { UI.tank = $("tank").value; saveUI(); render(); };
+  let qt; $("q").oninput = () => { clearTimeout(qt); qt = setTimeout(() => { UI.q = $("q").value; render(); }, 200); };
+  $("theme").onclick = () => { UI.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; saveUI(); applyTheme(); $("theme").textContent = UI.theme === "dark" ? "☀ Claro" : "☾ Escuro"; };
+  $("logout").onclick = () => FB.signOut(FB.auth);
+  window.addEventListener("online", () => $("sync").classList.remove("off")); window.addEventListener("offline", () => { $("sync").classList.add("off"); $("sync").textContent = "Sem ligação"; });
+}
+let rTimer = null;
+function render() { clearTimeout(rTimer); rTimer = setTimeout(renderNow, 30); }
+function renderNow() {
+  const c = $("content"); if (!c) return;
+  document.querySelectorAll("[data-sec]").forEach(b => b.classList.toggle("on", b.dataset.sec === UI.sec));
+  document.querySelectorAll("[data-pre]").forEach(b => b.classList.toggle("on", b.dataset.pre === UI.preset));
+  $("from").value = UI.from; $("to").value = UI.to; $("from").max = $("to").max = dkey(Date.now()); $("grp").value = UI.grp; $("tank").value = UI.tank;
+  [...$("tank").options].forEach(o => { o.hidden = !!(o.value && UI.grp && BYID[o.value].group !== UI.grp); });
+  if (!S.ready.tanks) { c.innerHTML = `<div class="empty">A carregar dados…</div>`; return; }
+  const y = window.scrollY; c.innerHTML = viewSection(UI.sec); window.scrollTo(0, y);
+  const cnt = { posturas: data_desovas().rows.filter(r => r.state === "Em desova").length };
+  document.querySelectorAll("[data-cnt]").forEach(e => { const v = cnt[e.dataset.cnt]; e.textContent = v ? v : ""; });
+  c.querySelectorAll("[data-sort]").forEach(th => th.onclick = () => { const [key, k] = th.dataset.sort.split("|"), cur = UI.sort[key] || {}; UI.sort[key] = { k, dir: cur.k === k ? -cur.dir : (["t", "start", "last"].includes(k) ? -1 : 1) }; render(); });
+  c.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { UI.sec = b.dataset.go; saveUI(); render(); });
+  c.querySelectorAll("[data-xls]").forEach(b => b.onclick = () => xlsFor(b.dataset.xls));
+  c.querySelectorAll("[data-ov]").forEach(b => b.onclick = () => { UI.oxyView = b.dataset.ov; saveUI(); render(); });
+  c.querySelectorAll("[data-op]").forEach(b => b.onclick = () => { UI.oxyParam = b.dataset.op; saveUI(); render(); });
+  if ($("x-all")) $("x-all").onclick = exportAll;
+  if ($("x-work")) $("x-work").onclick = exportWorkFormat;
+  if ($("x-grid")) $("x-grid").onclick = () => {
+    const D = data_oxigenio(), P = UI.oxyParam, days = [...new Set(D.rows.map(r => r.t))].sort((a, b) => a - b), tanks = [...new Set(D.rows.map(r => r.tank))].sort((a, b) => BYID[a].ord - BYID[b].ord), m = {}; D.rows.forEach(r => m[r.t + "|" + r.tank] = r);
+    download([{ name: { o2: "O2 (mg-L)", sat: "Saturação (%)", temp: "Temperatura (°C)" }[P], widths: [12].concat(tanks.map(() => 8)), rows: [["Data"].concat(tanks.map(t => BYID[t].label))].concat(days.map(d => [{ date: d }].concat(tanks.map(t => { const r = m[d + "|" + t]; return r && r[P] != null ? r[P] : ""; })))) }], "Oxigenio_grelha_" + fnamePart() + ".xlsx");
+  };
+}
+function xlsFor(key) {
+  const map = { al_food: null, al_tank: null, cl_tank: null };
+  if (key in map) { const tbl = document.querySelector(`[data-xls="${key}"]`).closest(".panel"); const title = tbl.querySelector("h2").firstChild.textContent;
+    const D = key === "al_food" || key === "al_tank" ? (() => { const A = data_alimentacao(), o = {}; A.rows.forEach(r => { const k = key === "al_food" ? r.food : r.tank; o[k] = (o[k] || 0) + r.g; }); return key === "al_food" ? { cols: [C("food", "Alimento"), C("kg", "Total (kg)", { num: 2 })], rows: Object.keys(o).map(f => ({ food: f, kg: o[f] / 1000 })) } : { cols: [C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("kg", "Total (kg)", { num: 2 })], rows: Object.keys(o).map(t => ({ tank: t, sp: sp(t), kg: o[t] / 1000 })) }; })()
+      : (() => { const L = data_limpezas(), p = {}; L.rows.forEach(r => { p[r.tank] = p[r.tank] || { n: 0, last: 0 }; p[r.tank].n++; p[r.tank].last = Math.max(p[r.tank].last, r.t); }); return { cols: [C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("n", "Limpezas", { num: 0 }), C("last", "Última", { type: "datetime" })], rows: TANKS.filter(t => tankOk(t.id) && (S.tanks[t.id] || {}).status !== "empty").map(t => ({ tank: t.id, sp: sp(t.id), n: p[t.id] ? p[t.id].n : 0, last: p[t.id] ? p[t.id].last : null })) }; })();
+    download([sheetFrom(title, D, key)], title.replace(/\s+/g, "_") + "_" + fnamePart() + ".xlsx"); return; }
+  const def = SECDATA[key]; if (!def) return;
+  download([sheetFrom(def[0], def[1](), key)], def[0].replace(/\s+/g, "_") + "_" + fnamePart() + ".xlsx");
+}
+
+/* ================= Entrada (mesmo login da app) ================= */
+function viewLogin(msg) {
+  $("root").innerHTML = `<div class="auth"><form class="box" id="lf"><img src="icon-192.png" alt="" width="48" height="48" style="border-radius:12px"><h1>MyWorkGuru · Central</h1><p>Entre com a mesma conta da app.</p>
+    <div class="f"><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
+    <div class="f"><label for="pw">Palavra-passe</label><input id="pw" type="password" autocomplete="current-password" required></div>
+    <div class="err" id="er">${esc(msg || "")}</div><button class="btn" style="width:100%;justify-content:center" type="submit">Entrar</button>
+    <p style="margin:14px 0 0;font-size:13px">Ainda não tem conta? <a href="./">Crie-a na app</a>.</p></form></div>`;
+  $("lf").onsubmit = (e) => { e.preventDefault(); $("er").textContent = ""; FB.signInWithEmailAndPassword(FB.auth, $("em").value.trim(), $("pw").value).catch(err => { $("er").textContent = /invalid|wrong|not-found/.test(err.code || "") ? "Email ou palavra-passe errados." : "Não foi possível entrar (" + (err.code || err) + ")."; }); };
+}
+let pendingMsg = "";
+FB.onAuthStateChanged(FB.auth, async (user) => {
+  unsubs.forEach(u => u()); periodUnsubs.forEach(u => u()); unsubs = []; periodUnsubs = []; loadedFrom = null;
+  if (!user) { me = null; viewLogin(pendingMsg); pendingMsg = ""; return; }
+  try {
+    const [u, a] = await Promise.all([FB.getDoc(FB.doc(FB.db, "users/" + user.uid)), FB.getDoc(FB.doc(FB.db, "config/admin")).catch(() => null)]);
+    const admin = !!(a && a.exists() && a.data().uid === user.uid), prof = u.exists() ? u.data() : null;
+    if (!admin && (!prof || prof.role === "pending")) { pendingMsg = "A sua conta ainda não foi aprovada pelo administrador."; FB.signOut(FB.auth); return; }
+    me = { name: (prof && prof.name) || user.displayName || (user.email || "").split("@")[0], role: admin ? "admin" : prof.role, admin };
+    shell(); startData(); render();
+  } catch (e) { viewLogin("Erro ao entrar: " + (e.code || e.message || e)); }
+});
+</script>
+</body>
+</html>
