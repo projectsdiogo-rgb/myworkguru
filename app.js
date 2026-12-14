@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261214153134";
+var APP_VERSION="20261214154025";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1217,17 +1217,18 @@ function openClearSpawn(){
   });
 }
 function spawnFormHtml(sp,withTank){
-  var opts=withTank?TANKS.filter(function(t){return peek(t.id).status!=="empty"||spawnOf(t.id)}).sort(natural):[];
-  return (withTank?'<div class="field"><label class="lbl" for="sf-tank">Tanque</label><select id="sf-tank" class="selectf">'+opts.map(function(t){var s=peek(t.id).species;return '<option value="'+t.id+'">'+esc(t.label)+(s?' — '+esc(s):'')+(spawnOf(t.id)?' · já em desova (mais uma)':'')+'</option>'}).join("")+'</select></div>':'')+
+  var opts=withTank?TANKS.filter(function(t){return peek(t.id).status!=="empty"||spawnOf(t.id)}).sort(function(a,b){return (GORDER[a.group]-GORDER[b.group])||natural(a,b)}):[];
+  return (withTank?'<div class="field"><span class="lbl">Tanque</span><input type="hidden" id="sf-tank" value=""><div class="tkpick" id="sf-pick">'+opts.map(function(t,j){var pg=j&&opts[j-1].group!==t.group;return (pg?'<i class="tkbr"></i>':'')+'<button type="button" class="tkc'+(spawnOf(t.id)?' sp':'')+'" data-tk="'+t.id+'" title="'+esc(peek(t.id).species||"")+'">'+esc(t.id)+'</button>'}).join("")+'</div></div>':'')+
     '<div class="formgrid"><div class="field"><label class="lbl" for="sf-when">Desde</label><input id="sf-when" type="datetime-local" value="'+localDT(sp?sp.since:Date.now())+'" max="'+localDT(Date.now()+60000)+'"></div>'+
     '<div class="field"><label class="lbl" for="sf-note">Nota (opcional)</label><input id="sf-note" maxlength="80" value="'+esc(sp&&sp.note||"")+'" placeholder="Ex.: ovos flutuantes, ~200 ml"></div></div>';
 }
 function readWhen(){var v=$("sf-when").value,w=v?new Date(v).getTime():Date.now();if(!(w>0))w=Date.now();if(w>Date.now()+60000){toast("A data não pode ser no futuro");return null}return w}
 function openNewSpawn(){
   openSheet("Assinalar desova","Escolha o tanque onde há posturas / ovos",spawnFormHtml(null,true)+'<button class="btn spawn" id="sf-ok" style="width:100%;justify-content:center">Confirmar</button>',function(){
-    if(!$("sf-tank").options.length){$("sf-ok").disabled=true}
-    function hint(){var id=$("sf-tank").value,h=$("sf-hint");if(h)h.textContent=spawnOf(id)?"Este tanque já está em desova: fica registada mais uma desova, com a sua recolha de ovos, à hora escolhida.":"O tanque fica assinalado no mapa e abre-se logo a recolha de ovos desta desova."}
-    $("sf-tank").insertAdjacentHTML("afterend",'<p class="hint" id="sf-hint" style="margin:6px 0 10px"></p>');$("sf-tank").onchange=hint;hint();
+    $("sf-ok").disabled=true;
+    document.querySelectorAll("#sf-pick [data-tk]").forEach(function(b){b.onclick=function(){$("sf-tank").value=b.dataset.tk;document.querySelectorAll("#sf-pick .tkc").forEach(function(x){x.classList.toggle("on",x===b)});$("sf-ok").disabled=false;hint()}});
+    function hint(){var id=$("sf-tank").value,h=$("sf-hint");if(h)h.textContent=!id?"Toque no tanque. Os que já estão em desova têm um ponto cor-de-rosa.":spawnOf(id)?BYID[id].label+" já está em desova: fica registada mais uma desova, com a sua recolha de ovos, à hora escolhida.":"O tanque fica assinalado no mapa e abre-se logo a recolha de ovos desta desova."}
+    $("sf-pick").insertAdjacentHTML("afterend",'<p class="hint" id="sf-hint" style="margin:8px 0 10px"></p>');hint();
     $("sf-ok").onclick=function(){var w=readWhen();if(w==null)return;var id=$("sf-tank").value,note=$("sf-note").value.trim();if(!id)return;closeSheet();
       if(!spawnOf(id))startSpawn(id,w,note);
       if(ui.tab==="posturas")viewPosturas();
