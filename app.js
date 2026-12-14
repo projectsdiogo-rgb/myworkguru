@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261213135629";
+var APP_VERSION="20261214153134";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1043,12 +1043,14 @@ function eggCalc(L){
   return r;
 }
 function rateCls(v,good,ok){return v==null?"":v>=good?" good":v>=ok?" mid":" bad"}
+/* Nº da desova nesse dia, no mesmo tanque (1.ª, 2.ª…), pela hora */
+function lotOrdinal(id,L){var k=new Date(L.t).toDateString(),same=(peek(id).eggLots||[]).filter(function(x){return new Date(x.t).toDateString()===k}).sort(function(a,b){return a.t-b.t});if(same.length<2)return"";var i=same.findIndex(function(x){return x.id===L.id});return i>=0?(i+1)+".ª desova do dia":""}
 function openEggLots(id){
   var L=eggLots(id),t=BYID[id];
-  var body='<p class="hint" style="margin-top:0">Cada recolha segue o protocolo: viabilidade → incubação → taxa de eclosão → sobrevivência até à abertura da boca. Introduza os valores e a app faz as contas.</p>'+
-    (readOnly?'':'<button class="btn spawn" id="el-new" style="width:100%;justify-content:center">'+EGG_ICON.replace('width="12" height="12"','width="16" height="16"')+' Nova recolha de ovos</button>')+
+  var body='<p class="hint" style="margin-top:0">Cada desova tem a sua recolha. Se houver mais do que uma no mesmo dia, crie uma para cada, com a hora certa. Cada recolha segue o protocolo: viabilidade → incubação → taxa de eclosão → sobrevivência até à abertura da boca. Introduza os valores e a app faz as contas.</p>'+
+    (readOnly?'':'<button class="btn spawn" id="el-new" style="width:100%;justify-content:center">'+EGG_ICON.replace('width="12" height="12"','width="16" height="16"')+' Nova desova (recolha de ovos)</button>')+
     (L.length?'<div class="el-list">'+L.map(function(x){var c=eggCalc(x);
-      return '<button class="el-item" data-el="'+x.id+'"><div class="el-d"><b>'+new Date(x.t).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"})+'</b><span>'+esc(x.phase||"")+'</span></div>'+
+      return '<button class="el-item" data-el="'+x.id+'"><div class="el-d"><b>'+new Date(x.t).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"})+' <small style="font-weight:500;color:var(--muted)">'+new Date(x.t).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})+'</small></b><span>'+(lotOrdinal(id,x)?'<em class="ord">'+lotOrdinal(id,x)+'</em> ':'')+esc(x.phase||"")+'</span></div>'+
         '<div class="el-k"><span>Viáveis</span><b class="'+rateCls(c.viab,70,50)+'">'+(c.viab!=null?nf(c.viab,0)+'%':'—')+'</b></div>'+
         '<div class="el-k"><span>Eclosão</span><b class="'+rateCls(c.tEcl,70,40)+'">'+(c.tEcl!=null?nf(c.tEcl,0)+'%':'—')+'</b></div>'+
         '<div class="el-k"><span>Sobrev.</span><b class="'+rateCls(c.tSob,60,30)+'">'+(c.tSob!=null?nf(c.tSob,0)+'%':'—')+'</b></div></button>'}).join("")+'</div>'
@@ -1073,8 +1075,8 @@ function cntBind(root,onChange){root.querySelectorAll(".cnt-box").forEach(functi
   box.querySelector(".cnt-chips").addEventListener("click",function(e){var b=e.target.closest("[data-ci]");if(!b)return;CNT[idc].splice(+b.dataset.ci,1);cntRender(box);onChange()});
   cntRender(box);
 })}
-function openEggLot(id,lid){
-  var td=tankData(id),isNew=!lid,L=isNew?{id:newId("e"),t:Date.now(),ecl:{counts:[]},sob:{counts:[]}}:clean((td.eggLots||[]).filter(function(x){return x.id===lid})[0]||{});
+function openEggLot(id,lid,at){
+  var td=tankData(id),isNew=!lid,L=isNew?{id:newId("e"),t:at||Date.now(),ecl:{counts:[]},sob:{counts:[]}}:clean((td.eggLots||[]).filter(function(x){return x.id===lid})[0]||{});
   if(!L.id){toast("Recolha não encontrada");return}
   L.ecl=L.ecl||{counts:[]};L.sob=L.sob||{counts:[]};
   function v(x){return x==null?"":String(x).replace(".",",")}
@@ -1172,14 +1174,14 @@ function viewPosturas(){
     var sp=spawnOf(t.id),d=peek(t.id),L=eggLots(t.id),last=L[0],c=last?eggCalc(last):null,n=spawnDays(sp);
     return '<div class="pscard"><div class="ps-h"><div><div class="ps-t">'+esc(t.label)+'</div><div class="ps-sp">'+(d.species?esc(d.species):'<span class="muted">sem espécie</span>')+'</div></div><span class="sbadge static">'+EGG_ICON+'<span>'+(n?n+'d':'hoje')+'</span></span></div>'+
       '<div class="ps-m">Desde <b>'+fmt(sp.since)+'</b>'+(sp.by?' · '+esc(sp.by):'')+'</div>'+(sp.note?'<div class="ps-note">'+esc(sp.note)+'</div>':'')+
-      (c?'<div class="ps-rates"><div><span>Viáveis</span><b class="'+rateCls(c.viab,70,50)+'">'+pct0(c.viab)+'</b></div><div><span>Eclosão</span><b class="'+rateCls(c.tEcl,70,40)+'">'+pct0(c.tEcl)+'</b></div><div><span>Sobrev.</span><b class="'+rateCls(c.tSob,60,30)+'">'+pct0(c.tSob)+'</b></div></div><div class="ps-last">Última recolha: '+new Date(last.t).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"})+(last.phase?' · '+esc(last.phase):'')+' · '+L.length+(L.length===1?' recolha':' recolhas')+'</div>'
+      (c?'<div class="ps-rates"><div><span>Viáveis</span><b class="'+rateCls(c.viab,70,50)+'">'+pct0(c.viab)+'</b></div><div><span>Eclosão</span><b class="'+rateCls(c.tEcl,70,40)+'">'+pct0(c.tEcl)+'</b></div><div><span>Sobrev.</span><b class="'+rateCls(c.tSob,60,30)+'">'+pct0(c.tSob)+'</b></div></div><div class="ps-last">Última recolha: '+new Date(last.t).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"})+(last.phase?' · '+esc(last.phase):'')+' · '+L.length+(L.length===1?' desova registada':' desovas registadas')+'</div>'
         :'<div class="ps-last">Ainda sem recolhas de ovos.</div>')+
-      '<div class="ps-act">'+(readOnly?'':'<button class="btn spawn sm" data-pnew="'+t.id+'">+ Recolha</button>')+'<button class="btn ghost sm" data-plots="'+t.id+'">Ver recolhas</button>'+
+      '<div class="ps-act">'+(readOnly?'':'<button class="btn spawn sm" data-pnew="'+t.id+'">+ Desova</button>')+'<button class="btn ghost sm" data-plots="'+t.id+'">Ver recolhas</button>'+
         (readOnly?'':'<button class="btn ghost sm" data-pedit="'+t.id+'">Editar</button>')+'<button class="linkbtn" data-pmap="'+t.id+'">Ver no mapa</button></div></div>'}).join("")+'</div>';
   html+='<div class="section-title big">Recolhas de ovos<span>'+A.length+'</span></div>';
   if(!A.length)html+='<p class="empty">Ainda não há recolhas registadas.</p>';
   else html+='<table class="htable pstable"><thead><tr><th>Data</th><th>Tanque</th><th class="hide-m">Fase</th><th style="text-align:right">Viáveis</th><th style="text-align:right">Eclosão</th><th style="text-align:right">Sobrev.</th></tr></thead><tbody>'+
-    A.slice(0,60).map(function(x){var c=eggCalc(x.l);return '<tr data-plot="'+x.id+'|'+x.l.id+'" style="cursor:pointer"><td>'+new Date(x.l.t).toLocaleDateString("pt-PT",{day:"2-digit",month:"short",year:"2-digit"})+'</td><td class="tk">'+esc(BYID[x.id].label)+'</td><td class="hide-m">'+esc(x.l.phase||"—")+'</td>'+
+    A.slice(0,60).map(function(x){var c=eggCalc(x.l);return '<tr data-plot="'+x.id+'|'+x.l.id+'" style="cursor:pointer"><td>'+new Date(x.l.t).toLocaleDateString("pt-PT",{day:"2-digit",month:"short",year:"2-digit"})+'<div class="sub">'+new Date(x.l.t).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})+(lotOrdinal(x.id,x.l)?' · '+lotOrdinal(x.id,x.l):'')+'</div></td><td class="tk">'+esc(BYID[x.id].label)+'</td><td class="hide-m">'+esc(x.l.phase||"—")+'</td>'+
       '<td style="text-align:right" class="'+rateCls(c.viab,70,50)+'"><b>'+pct0(c.viab)+'</b></td><td style="text-align:right" class="'+rateCls(c.tEcl,70,40)+'"><b>'+pct0(c.tEcl)+'</b></td><td style="text-align:right" class="'+rateCls(c.tSob,60,30)+'"><b>'+pct0(c.tSob)+'</b></td></tr>'}).join("")+'</tbody></table>';
   html+='<details class="histd" id="pshist" style="margin-top:18px"'+(postHistOpen?' open':'')+'><summary><span>Desovas terminadas</span><b>'+H.length+'</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>'+
     (H.length?'<table class="htable pstable"><thead><tr><th>Tanque</th><th>Período</th><th style="text-align:right">Recolhas</th><th style="text-align:right">Viáveis</th><th style="text-align:right">Eclosão</th></tr></thead><tbody>'+H.slice(0,80).map(function(h){
@@ -1215,8 +1217,8 @@ function openClearSpawn(){
   });
 }
 function spawnFormHtml(sp,withTank){
-  var opts=withTank?TANKS.filter(function(t){return !spawnOf(t.id)&&peek(t.id).status!=="empty"}).sort(natural):[];
-  return (withTank?'<div class="field"><label class="lbl" for="sf-tank">Tanque</label><select id="sf-tank" class="selectf">'+opts.map(function(t){var s=peek(t.id).species;return '<option value="'+t.id+'">'+esc(t.label)+(s?' — '+esc(s):'')+'</option>'}).join("")+'</select></div>':'')+
+  var opts=withTank?TANKS.filter(function(t){return peek(t.id).status!=="empty"||spawnOf(t.id)}).sort(natural):[];
+  return (withTank?'<div class="field"><label class="lbl" for="sf-tank">Tanque</label><select id="sf-tank" class="selectf">'+opts.map(function(t){var s=peek(t.id).species;return '<option value="'+t.id+'">'+esc(t.label)+(s?' — '+esc(s):'')+(spawnOf(t.id)?' · já em desova (mais uma)':'')+'</option>'}).join("")+'</select></div>':'')+
     '<div class="formgrid"><div class="field"><label class="lbl" for="sf-when">Desde</label><input id="sf-when" type="datetime-local" value="'+localDT(sp?sp.since:Date.now())+'" max="'+localDT(Date.now()+60000)+'"></div>'+
     '<div class="field"><label class="lbl" for="sf-note">Nota (opcional)</label><input id="sf-note" maxlength="80" value="'+esc(sp&&sp.note||"")+'" placeholder="Ex.: ovos flutuantes, ~200 ml"></div></div>';
 }
@@ -1224,7 +1226,12 @@ function readWhen(){var v=$("sf-when").value,w=v?new Date(v).getTime():Date.now(
 function openNewSpawn(){
   openSheet("Assinalar desova","Escolha o tanque onde há posturas / ovos",spawnFormHtml(null,true)+'<button class="btn spawn" id="sf-ok" style="width:100%;justify-content:center">Confirmar</button>',function(){
     if(!$("sf-tank").options.length){$("sf-ok").disabled=true}
-    $("sf-ok").onclick=function(){var w=readWhen();if(w==null)return;var id=$("sf-tank").value,note=$("sf-note").value.trim();if(!id)return;closeSheet();startSpawn(id,w,note);if(ui.tab==="posturas")viewPosturas()};
+    function hint(){var id=$("sf-tank").value,h=$("sf-hint");if(h)h.textContent=spawnOf(id)?"Este tanque já está em desova: fica registada mais uma desova, com a sua recolha de ovos, à hora escolhida.":"O tanque fica assinalado no mapa e abre-se logo a recolha de ovos desta desova."}
+    $("sf-tank").insertAdjacentHTML("afterend",'<p class="hint" id="sf-hint" style="margin:6px 0 10px"></p>');$("sf-tank").onchange=hint;hint();
+    $("sf-ok").onclick=function(){var w=readWhen();if(w==null)return;var id=$("sf-tank").value,note=$("sf-note").value.trim();if(!id)return;closeSheet();
+      if(!spawnOf(id))startSpawn(id,w,note);
+      if(ui.tab==="posturas")viewPosturas();
+      if(!readOnly)setTimeout(function(){openEggLot(id,null,w)},50)};
   });
 }
 function editSpawn(id){
