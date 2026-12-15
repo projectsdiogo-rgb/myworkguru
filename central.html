@@ -152,6 +152,16 @@ function eggCalc(L) {
   r.larvas = r.sMean != null && n(s.vol) != null ? r.sMean * n(s.vol) * 1000 : null; r.tSob = r.larvas != null && r.eclodidas ? r.larvas / r.eclodidas * 100 : null;
   return r;
 }
+/* Amostragens (iguais às da app) */
+function sampleCalc(S, prev) {
+  const r = {}, w = (S.w || []).filter(x => x > 0);
+  if (w.length) { r.n = w.length; r.mean = w.reduce((a, b) => a + b, 0) / w.length; r.min = Math.min(...w); r.max = Math.max(...w); r.sd = w.length > 1 ? Math.sqrt(w.reduce((a, b) => a + (b - r.mean) ** 2, 0) / (w.length - 1)) : null; }
+  else if (S.batchG > 0 && S.batchN > 0) { r.n = S.batchN; r.mean = S.batchG / S.batchN; }
+  r.bio = r.mean != null && S.nTotal > 0 ? r.mean * S.nTotal / 1000 : null;
+  r.mort = S.dead > 0 ? S.dead / ((S.nTotal || 0) + S.dead) * 100 : (S.dead === 0 ? 0 : null);
+  if (prev) { const pc = sampleCalc(prev, null), days = (S.t - prev.t) / 864e5; if (pc.mean > 0 && r.mean > 0 && days >= 1) { r.gDay = (r.mean - pc.mean) / days; r.sgr = (Math.log(r.mean) - Math.log(pc.mean)) / days * 100; } }
+  return r;
+}
 const oxyHas = (r) => !!r && (r.o2 != null || r.sat != null || r.temp != null);
 const alItems = (a) => { const o = {}; if (a && a.items) Object.keys(a.items).forEach(k => { const g = a.items[k]; if (g != null && g > 0) o[k] = g; }); return o; };
 const rateCls = (v, good, ok) => v == null ? "" : v >= good ? "good" : v >= ok ? "mid" : "bad";
@@ -209,6 +219,7 @@ const SECTIONS = [
   { k: "limpezas", label: "Limpezas", grp: "Tanques", icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
   { k: "tratamentos", label: "Tratamentos", grp: "Tanques", icon: '<path d="M10 2v7.5L4.5 19A2 2 0 0 0 6.2 22h11.6a2 2 0 0 0 1.7-3L14 9.5V2M8.5 2h7M7 16h10"/>' },
   { k: "posturas", label: "Posturas e ovos", grp: "Tanques", icon: '<ellipse cx="8.5" cy="14" rx="4.5" ry="5.5"/><ellipse cx="16.5" cy="8.5" rx="3.5" ry="4.5"/><ellipse cx="17" cy="18.5" rx="2.5" ry="3"/>' },
+  { k: "amostragens", label: "Amostragens", grp: "Tanques", icon: '<path d="M9 3h6M10 3v6L4.5 19A2 2 0 0 0 6.3 22h11.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7 15h10"/>' },
   { k: "pesagens", label: "Pesagens", grp: "Tanques", icon: '<path d="M6 7h12l2 13H4z"/><circle cx="12" cy="5" r="2"/>' },
   { k: "transferencias", label: "Transferências", grp: "Tanques", icon: '<path d="M7 7h13l-4-4M17 17H4l4 4"/>' },
   { k: "stock", label: "Stock de rações", grp: "Stock", icon: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>' },
@@ -261,6 +272,14 @@ function data_desovas() {
     if (td.spawn && td.spawn.since && td.spawn.since <= b) rows.push({ start: td.spawn.since, end: null, tank: id, sp: sp(id), days: Math.floor((Date.now() - td.spawn.since) / 864e5) + 1, state: "Em desova", note: td.spawn.note || "" });
     (td.spawns || []).forEach(s => { if (s.end >= a && s.start <= b) rows.push({ start: s.start, end: s.end, tank: id, sp: sp(id), days: Math.floor((s.end - s.start) / 864e5) + 1, state: "Terminada", note: s.note || "" }); });
   });
+  return { cols, rows };
+}
+function data_amostragens() {
+  const cols = [C("t", "Data", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("org", "Organismo"), C("n", "Amostrados", { num: 0 }), C("mean", "Peso médio (g)", { num: 2 }), C("sd", "Desvio (g)", { num: 2 }), C("min", "Mín. (g)", { num: 1 }), C("max", "Máx. (g)", { num: 1 }), C("nTotal", "Nº no tanque", { num: 0 }), C("bio", "Biomassa (kg)", { num: 2 }), C("dead", "Mortos", { num: 0 }), C("mort", "Mortalidade (%)", { num: 1 }), C("gDay", "Cresc. (g/dia)", { num: 2 }), C("sgr", "TCE (%/dia)", { num: 2 }), C("obs", "Observações", { wrap: 1 }), C("by", "Por")];
+  const rows = [];
+  Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; const L = (S.tanks[id].samples || []).slice().sort((a, b) => a.t - b.t);
+    L.forEach((s, i) => { if (!inPeriod(s.t)) return; const prev = L.slice(0, i).filter(x => x.org === s.org).pop() || null, c = sampleCalc(s, prev);
+      rows.push({ t: s.t, tank: id, org: s.org || "", n: c.n, mean: c.mean, sd: c.sd, min: c.min, max: c.max, nTotal: s.nTotal, bio: c.bio, dead: s.dead, mort: c.mort, gDay: c.gDay, sgr: c.sgr, obs: s.obs || "", by: s.by || "" }); }); });
   return { cols, rows };
 }
 function data_pesagens() {
@@ -362,7 +381,7 @@ function exportWorkFormat() {
   download(sheets, "Registos_diarios_" + month + ".xlsx");
 }
 function exportAll() {
-  const parts = [["Oxigénio", data_oxigenio(), "oxigenio"], ["Alimentação", data_alimentacao(), "alimentacao"], ["Limpezas", data_limpezas(), "limpezas"], ["Tratamentos", data_tratamentos(), "tratamentos"], ["Recolhas de ovos", data_posturas(), "posturas"], ["Desovas", data_desovas()], ["Pesagens", data_pesagens(), "pesagens"], ["Transferências", data_transferencias(), "transferencias"], ["Movimentos de ração", data_movimentos(), "stock"], ["Stock atual", data_stockatual()], ["Consumo mensal", data_consumo()], ["Atividade", data_atividade(), "atividade"]];
+  const parts = [["Oxigénio", data_oxigenio(), "oxigenio"], ["Alimentação", data_alimentacao(), "alimentacao"], ["Limpezas", data_limpezas(), "limpezas"], ["Tratamentos", data_tratamentos(), "tratamentos"], ["Recolhas de ovos", data_posturas(), "posturas"], ["Desovas", data_desovas()], ["Pesagens", data_pesagens(), "pesagens"], ["Amostragens", data_amostragens(), "amostragens"], ["Transferências", data_transferencias(), "transferencias"], ["Movimentos de ração", data_movimentos(), "stock"], ["Stock atual", data_stockatual()], ["Consumo mensal", data_consumo()], ["Atividade", data_atividade(), "atividade"]];
   const sheets = parts.filter(p => p[1].rows.length).map(p => sheetFrom(p[0], p[1], p[2]));
   if (!sheets.length) { toast("Não há registos no período escolhido."); return; }
   sheets.unshift({ name: "Resumo", widths: [32, 16], rows: [["MyWorkGuru — exportação", ""], ["Período", periodLabel()], ["Tanques", UI.tank ? BYID[UI.tank].label : UI.grp ? GROUPS[UI.grp] : "Todos"], ["Gerado em", fDT(Date.now())], ["", ""]].concat(parts.map(p => [p[0], p[1].rows.length])) });
@@ -374,7 +393,7 @@ function panel(title, key, D, extra = "", opts = {}) {
   return `<div class="panel"><div class="panel-h"><h2>${title}<span class="n">${prep(key, D).rows.length}</span></h2><div class="tools">${extra}<button class="btn ghost sm" data-xls="${key}">${XLS} Exportar Excel</button></div></div>${tableHTML(key, D, opts)}</div>`;
 }
 const XLS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l6 6M15 13l-6 6"/></svg>';
-const SECDATA = { oxigenio: ["Oxigénio e temperatura", data_oxigenio], alimentacao: ["Alimentação", data_alimentacao], limpezas: ["Limpezas", data_limpezas], tratamentos: ["Tratamentos", data_tratamentos], posturas: ["Recolhas de ovos", data_posturas], desovas: ["Desovas", data_desovas], pesagens: ["Pesagens", data_pesagens], transferencias: ["Transferências", data_transferencias], movimentos: ["Movimentos de ração", data_movimentos], stockatual: ["Stock atual", data_stockatual], consumo: ["Consumo mensal", data_consumo], atividade: ["Atividade", data_atividade] };
+const SECDATA = { oxigenio: ["Oxigénio e temperatura", data_oxigenio], alimentacao: ["Alimentação", data_alimentacao], limpezas: ["Limpezas", data_limpezas], tratamentos: ["Tratamentos", data_tratamentos], posturas: ["Recolhas de ovos", data_posturas], desovas: ["Desovas", data_desovas], pesagens: ["Pesagens", data_pesagens], amostragens: ["Amostragens", data_amostragens], transferencias: ["Transferências", data_transferencias], movimentos: ["Movimentos de ração", data_movimentos], stockatual: ["Stock atual", data_stockatual], consumo: ["Consumo mensal", data_consumo], atividade: ["Atividade", data_atividade] };
 
 function viewResumo() {
   const ox = data_oxigenio(), al = data_alimentacao(), cl = data_limpezas(), tr = data_tratamentos(), po = data_posturas(), de = data_desovas(), tf = data_transferencias(), mv = data_movimentos(), pe = data_pesagens();
@@ -432,6 +451,7 @@ function viewSection(k) {
   }
   if (k === "tratamentos") return head("Tratamentos", per) + panel("Tratamentos", "tratamentos", data_tratamentos());
   if (k === "posturas") return head("Posturas e recolhas de ovos", per + " · viabilidade, eclosão e sobrevivência calculadas como na app") + panel("Desovas", "desovas", data_desovas(), "", { h: "300px" }) + panel("Recolhas de ovos", "posturas", data_posturas());
+  if (k === "amostragens") return head("Amostragens", per + " · peso, biomassa, mortalidade e crescimento por organismo") + panel("Amostragens", "amostragens", data_amostragens());
   if (k === "pesagens") return head("Pesagens", per + " · registadas nas fichas dos tanques") + panel("Pesagens", "pesagens", data_pesagens());
   if (k === "transferencias") return head("Transferências", per) + panel("Transferências", "transferencias", data_transferencias());
   if (k === "stock") return head("Stock de rações", per) + `<div class="cols2">${panel("Stock atual", "stockatual", data_stockatual(), "", { h: "360px" })}${panel("Consumo mensal (retiradas)", "consumo", data_consumo(), "", { h: "360px" })}</div>` + panel("Movimentos", "movimentos", data_movimentos());
