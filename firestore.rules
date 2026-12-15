@@ -21,6 +21,10 @@ service cloud.firestore {
     }
 
     // Perfis: cada pessoa cria o seu como "pending"; só o administrador aprova, muda papéis ou remove.
+    match /config/ai {
+      allow read: if canWrite();
+      allow write: if isAdmin();
+    }
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'pending';

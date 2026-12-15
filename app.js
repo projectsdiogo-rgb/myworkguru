@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261214154025";
+var APP_VERSION="20261215101907";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1500,10 +1500,12 @@ function openDiary(k){
   var isToday=k===todayKey();
   d.querySelector(".dr").innerHTML='<div class="dr-h"><div><h2>Registos diários</h2><p>'+(isToday?"Hoje, ":"")+longDay(k)+'</p></div><button class="iconbtn" id="d-x" aria-label="Fechar">×</button></div>'+
     '<div class="dr-tools"><div class="oxy-date"><button class="iconbtn sm" id="d-prev" aria-label="Dia anterior">‹</button><input type="date" id="d-d" value="'+k+'" max="'+todayKey()+'"><button class="iconbtn sm" id="d-next" aria-label="Dia seguinte"'+(isToday?' disabled':'')+'>›</button></div>'+
-      '<div class="seg" id="d-seg"><button data-dm="oxy">Oxigénio <b id="d-no"></b></button><button data-dm="al">Alimentação <b id="d-na"></b></button></div></div>'+
+      '<div class="seg" id="d-seg"><button data-dm="oxy">Oxigénio <b id="d-no"></b></button><button data-dm="al">Alimentação <b id="d-na"></b></button></div>'+
+      (readOnly?'':'<button class="btn scanbtn" id="d-scan" title="Tirar fotografia à folha de registo e passar os valores para a app"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ler folha</button>')+'</div>'+
     '<div class="dr-body" id="d-body"><div class="skel" style="height:40px;margin:14px 0"></div></div>'+
     '<div class="dr-foot"><input type="month" id="d-m" value="'+k.slice(0,7)+'" max="'+todayKey().slice(0,7)+'"><button class="btn ghost" id="d-xls">Descarregar Excel</button><span class="hint" id="d-xs"></span></div>';
   $("d-x").onclick=closeDiary;
+  if($("d-scan"))$("d-scan").onclick=startScan;
   $("d-d").onchange=function(){var v=this.value;if(v&&v<=todayKey())openDiary(v)};
   $("d-prev").onclick=function(){openDiary(dayShift(k,-1))};
   $("d-next").onclick=function(){var n=dayShift(k,1);if(n<=todayKey())openDiary(n)};
@@ -1660,6 +1662,140 @@ function exportDiary(month){
   }).catch(function(e){st.textContent="Erro: "+(e&&e.code||e)});
 }
 
+/* ================= Ler folha de registo por fotografia (IA com visão) =================
+   A chave do serviço fica em "config/ai" no Firestore (só a equipa com acesso de edição a pode ler; só o administrador a muda).
+   Fluxo: fotografia → preparação da imagem (endireitar tamanho, cinzento, contraste) → IA devolve JSON → ecrã de confirmação → gravar no dia. */
+var aiCfg=null;
+function loadAiCfg(){if(aiCfg)return Promise.resolve(aiCfg);return FB.getDoc(FB.doc(FB.db,"config/ai")).then(function(s){aiCfg=s.exists()?s.data():{};return aiCfg}).catch(function(){aiCfg={};return aiCfg})}
+function openAiSettings(){
+  loadAiCfg().then(function(c){
+    openSheet("Leitura de folhas (IA)","Serviço usado para ler as fotografias das folhas de registo",
+      '<div class="field"><label class="lbl" for="ai-p">Serviço</label><select id="ai-p" class="selectf"><option value="gemini"'+(c.provider!=="claude"?' selected':'')+'>Google Gemini</option><option value="claude"'+(c.provider==="claude"?' selected':'')+'>Anthropic Claude</option></select></div>'+
+      '<div class="field"><label class="lbl" for="ai-k">Chave de acesso (API key)</label><input id="ai-k" type="password" autocomplete="off" placeholder="'+(c.key?"•••••• (guardada — deixe vazio para manter)":"Cole aqui a chave")+'"></div>'+
+      '<div class="field"><label class="lbl" for="ai-m">Modelo <small>(opcional)</small></label><input id="ai-m" value="'+esc(c.model||"")+'" placeholder="Automático"></div>'+
+      '<p class="hint">Gemini: crie a chave em aistudio.google.com → "Get API key". Claude: em console.anthropic.com → "API keys". A chave fica guardada na base de dados da app e só os editores a podem usar.</p>'+
+      '<div class="row"><button class="btn" id="ai-save" style="flex:1">Guardar</button>'+(c.key?'<button class="btn ghost" id="ai-del">Apagar chave</button>':'')+'</div>',function(){
+      $("ai-save").onclick=function(){var k=$("ai-k").value.trim(),n={provider:$("ai-p").value,model:$("ai-m").value.trim(),key:k||c.key||"",by:me?me.name:"",t:Date.now()};
+        if(!n.key){toast("Cole a chave de acesso");return}
+        FB.setDoc(FB.doc(FB.db,"config/ai"),n).then(function(){aiCfg=n;closeSheet();toast("Leitura de folhas configurada")}).catch(function(e){toast("Erro ao guardar: "+(e&&e.code||e)+" — confirme as regras do Firebase")})};
+      if($("ai-del"))$("ai-del").onclick=function(){FB.setDoc(FB.doc(FB.db,"config/ai"),{provider:c.provider||"gemini",key:"",model:""}).then(function(){aiCfg=null;closeSheet();toast("Chave apagada")})};
+    });
+  });
+}
+/* Preparar a fotografia: no máximo 2000 px, tons de cinzento e contraste esticado (a letra fica mais nítida) */
+function prepScan(file){
+  return loadImg(file).then(function(img){
+    var W=img.naturalWidth,H=img.naturalHeight,r=Math.min(1,2000/Math.max(W,H)),w=Math.round(W*r),h=Math.round(H*r),c=document.createElement("canvas");c.width=w;c.height=h;
+    var g=c.getContext("2d");g.drawImage(img,0,0,w,h);var D=g.getImageData(0,0,w,h),d=D.data,hist=new Array(256).fill(0),i;
+    for(i=0;i<d.length;i+=4){var y=Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2]);d[i]=y;hist[y]++}
+    var tot=w*h,lo=0,hi=255,acc=0;for(i=0;i<256;i++){acc+=hist[i];if(acc>tot*.01){lo=i;break}}acc=0;for(i=255;i>=0;i--){acc+=hist[i];if(acc>tot*.01){hi=i;break}}
+    var sc=hi>lo?255/(hi-lo):1;for(i=0;i<d.length;i+=4){var v=Math.max(0,Math.min(255,(d[i]-lo)*sc));d[i]=d[i+1]=d[i+2]=v}
+    g.putImageData(D,0,0);return c.toDataURL("image/jpeg",.88);
+  });
+}
+function scanPrompt(){
+  var T=dTanks().map(function(t){return t.id}).join(", "),F=foodsList().join(" | ");
+  return "És um assistente que lê folhas de registo diário de uma instalação de aquacultura, escritas à mão ou impressas.\n"+
+   "Na fotografia há uma folha com, para cada tanque, valores medidos de manhã: oxigénio dissolvido (O2, mg/L, normalmente entre 3 e 12), saturação de oxigénio (%, normalmente entre 40 e 130), temperatura (°C, normalmente entre 10 e 30) e, se existir, alimentação dada (gramas por tipo de alimento).\n"+
+   "Tanques possíveis (usa exatamente estes nomes): "+T+". Escritas como 'PP 1', 'pp1' ou 'T1'/'Text 1' devem ser normalizadas para estes nomes.\n"+
+   "Alimentos possíveis (usa exatamente estes nomes quando corresponderem): "+F+".\n"+
+   "A folha pode ser de um só dia (uma linha por tanque) ou de um só tanque ao longo do mês (uma linha por dia, com o tanque e o mês no cabeçalho). Neste segundo caso devolve uma linha por dia preenchido, com o tanque do cabeçalho e o campo \"data\" dessa linha (AAAA-MM-DD, usando o mês e o ano do cabeçalho); ignora dias sem valores e colunas calculadas.\n"+
+   "Regras: lê apenas o que está escrito; não inventes valores; vírgula decimal = ponto; se um número estiver ilegível ou ambíguo, devolve o teu melhor palpite e põe o nome do campo em \"duvida\". Se a folha tiver data, devolve-a em AAAA-MM-DD.\n"+
+   "Responde só com JSON neste formato:\n"+
+   "{\"data\":\"AAAA-MM-DD ou null\",\"linhas\":[{\"tanque\":\"R1\",\"data\":\"AAAA-MM-DD (só se cada linha for um dia)\",\"o2\":5.7,\"sat\":75.5,\"temp\":18.9,\"alimento\":[{\"nome\":\"7mmSH Sparos\",\"g\":800}],\"duvida\":[\"o2\"]}]}";
+}
+function aiPickGemini(key){
+  if(aiCfg&&aiCfg.model)return Promise.resolve(aiCfg.model);
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key="+encodeURIComponent(key)).then(function(r){return r.json()}).then(function(j){
+    var L=(j.models||[]).filter(function(m){return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0&&/gemini-[\d.]+-flash$/.test(m.name.replace("models/",""))}).map(function(m){return m.name.replace("models/","")});
+    L.sort(function(a,b){var x=parseFloat(a.split("-")[1]),y=parseFloat(b.split("-")[1]);return y-x});
+    return L[0]||"gemini-2.5-flash";
+  }).catch(function(){return "gemini-2.5-flash"});
+}
+function aiRead(dataUrl){
+  return loadAiCfg().then(function(c){
+    if(!c||!c.key)throw new Error("NOKEY");
+    var b64=dataUrl.split(",")[1],prompt=scanPrompt();
+    if(c.provider==="claude"){
+      return fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":c.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body:JSON.stringify({model:c.model||"claude-sonnet-5-5",max_tokens:4000,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}},{type:"text",text:prompt}]}]})})
+        .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));return (j.content||[]).map(function(x){return x.text||""}).join("")})});
+    }
+    return aiPickGemini(c.key).then(function(model){
+      return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent?key="+encodeURIComponent(c.key),{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}})})
+        .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));var p=(((j.candidates||[])[0]||{}).content||{}).parts||[];return p.map(function(x){return x.text||""}).join("")})});
+    });
+  }).then(function(txt){
+    var m=String(txt).match(/\{[\s\S]*\}/);if(!m)throw new Error("Resposta sem dados");return JSON.parse(m[0]);
+  });
+}
+function normTank(s){
+  var x=String(s||"").replace(/\s+/g,"").toUpperCase();if(!x)return null;
+  var tk=TANKS.filter(function(t){return t.id.toUpperCase()===x||t.label.replace(/\s+/g,"").toUpperCase()===x})[0];if(tk)return tk.id;
+  var m=x.match(/^(TEXT|TEX|TE|T)(\d+)$/);if(m&&BYID["Text"+m[2]])return "Text"+m[2];
+  return null;
+}
+function normFood(s){var L=foodsList(),x=String(s||"").toLowerCase().replace(/\s+/g,"");return L.filter(function(f){return f.toLowerCase().replace(/\s+/g,"")===x})[0]||L.filter(function(f){var y=f.toLowerCase().replace(/\s+/g,"");return y.indexOf(x)>=0||x.indexOf(y)>=0})[0]||String(s||"").trim()}
+function numOr(v){if(v==null||v==="")return null;var n=parseFloat(String(v).replace(",","."));return isFinite(n)?Math.round(n*100)/100:null}
+
+function startScan(){
+  if(readOnly){toast("Só leitura — não tem permissão para alterar");return}
+  loadAiCfg().then(function(c){
+    if(!c||!c.key){if(isAdminUser){toast("Primeiro configure o serviço de leitura");openAiSettings()}else toast("A leitura de folhas ainda não está configurada. Peça ao administrador.");return}
+    var inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.setAttribute("capture","environment");inp.style.display="none";document.body.appendChild(inp);
+    inp.onchange=function(){var f=inp.files&&inp.files[0];inp.remove();if(!f)return;runScan(f)};inp.click();
+  });
+}
+function runScan(file){
+  openSheet("A ler a folha…","Pode demorar uns segundos",'<div class="scan-wait"><div class="spin"></div><p id="sc-st">A preparar a fotografia…</p></div>',function(){});
+  prepScan(file).then(function(url){if($("sc-st"))$("sc-st").textContent="A ler os valores…";return aiRead(url).then(function(j){return{j:j,url:url}})})
+  .then(function(res){showScanReview(res.j,res.url)})
+  .catch(function(e){var msg=e&&e.message==="NOKEY"?"A leitura de folhas não está configurada.":"Não foi possível ler a folha: "+(e&&e.message||e);
+    openSheet("Leitura da folha","",'<p class="empty" style="color:var(--alert)">'+esc(msg)+'</p><p class="hint">Experimente outra fotografia: folha inteira, de frente, com boa luz e sem sombras.</p><button class="btn wide" id="sc-again">Tirar outra fotografia</button>',function(){$("sc-again").onclick=function(){closeSheet();startScan()}})});
+}
+function showScanReview(j,url){
+  var rows={},unknown=[];
+  var isD=function(x){return x&&/^\d{4}-\d{2}-\d{2}$/.test(x)};
+  (j.linhas||j.rows||[]).forEach(function(l){var id=normTank(l.tanque||l.tank);if(!id){unknown.push(l.tanque||l.tank);return}
+    var key=(isD(l.data)?l.data:"")+"|"+id,r=rows[key]||{id:id,d:isD(l.data)?l.data:"",o2:null,sat:null,temp:null,al:{},dv:{}};
+    ["o2","sat","temp"].forEach(function(k){var v=numOr(l[k]);if(v!=null)r[k]=v});
+    (l.alimento||l.food||[]).forEach(function(a){var g=numOr(a.g),n=normFood(a.nome||a.name);if(n&&g)r.al[n]=(r.al[n]||0)+g});
+    (l.duvida||l.doubt||[]).forEach(function(k){r.dv[k]=1});rows[key]=r});
+  var ids=Object.keys(rows).sort(function(a,b){var x=rows[a],y=rows[b];return (x.d<y.d?-1:x.d>y.d?1:0)||byGroup(BYID[x.id],BYID[y.id])});
+  var multi=ids.some(function(k){return rows[k].d});
+  var sheetDate=j.data&&/^\d{4}-\d{2}-\d{2}$/.test(j.data)?j.data:null,day=dDate||todayKey();
+  if(!ids.length){openSheet("Leitura da folha","",'<p class="empty">Não foi possível encontrar valores de tanques nesta fotografia.</p><button class="btn wide" id="sc-again">Tirar outra fotografia</button>',function(){$("sc-again").onclick=function(){closeSheet();startScan()}});return}
+  function v(x){return x==null?"":String(x).replace(".",",")}
+  var body='<details class="sc-photo"><summary>Ver fotografia lida</summary><img src="'+url+'" alt=""></details>'+
+    (multi?'<div class="ewarn">Folha com vários dias: cada linha vai para o seu dia.</div>':'')+(!multi&&sheetDate&&sheetDate!==day?'<div class="ewarn">A folha parece ser de <b>'+longDay(sheetDate)+'</b>. <label class="check" style="margin-top:6px"><input type="checkbox" id="sc-usedate" checked> Guardar nesse dia (e não em '+longDay(day)+')</label></div>':'')+
+    '<p class="hint">Confira os valores lidos. Os que a leitura achou duvidosos estão a amarelo. Corrija o que for preciso e toque em <b>Passar para a app</b>.</p>'+
+    '<div class="sc-head"><span>Tanque</span><span>O₂</span><span>Sat. %</span><span>Temp.</span><span>Alimento (g)</span></div>'+
+    ids.map(function(key){var r=rows[key],id=r.id,fk=Object.keys(r.al);
+      function inp(k,val){return '<input class="oxy-in'+(r.dv[k]?' doubt':'')+'" data-k="'+k+'" inputmode="decimal" value="'+v(val)+'">'}
+      return '<div class="sc-row" data-ot="'+id+'" data-day="'+r.d+'"><b>'+esc(BYID[id].label)+(r.d?'<small class="sc-d">'+r.d.slice(8,10)+'/'+r.d.slice(5,7)+'</small>':'')+'</b>'+inp("o2",r.o2)+inp("sat",r.sat)+inp("temp",r.temp)+
+        '<div class="sc-al">'+(fk.length?fk.map(function(f){return '<div class="sc-ali"><span title="'+esc(f)+'">'+esc(f)+'</span><input class="oxy-in'+(r.dv.alimento||r.dv.g?' doubt':'')+'" data-f="'+esc(f)+'" inputmode="numeric" value="'+v(r.al[f])+'"></div>'}).join(""):'<span class="muted">—</span>')+'</div></div>'}).join("")+
+    (unknown.length?'<p class="hint" style="color:var(--maint)">Não reconheci estes tanques: '+esc(unknown.join(", "))+'. Não serão gravados.</p>':'')+
+    '<div class="row esave"><button class="btn" id="sc-ok" style="flex:1">Passar para a app</button><button class="btn ghost" id="sc-again">Outra fotografia</button></div>';
+  openSheet("Valores lidos da folha",ids.length+(ids.length===1?" linha lida":" linhas lidas"),body,function(m){
+    $("sc-again").onclick=function(){closeSheet();startScan()};
+    $("sc-ok").onclick=function(){
+      var day2=$("sc-usedate")&&$("sc-usedate").checked?sheetDate:day,U={},t=Date.now(),by=me?me.name:"",nO=0,nA=0;
+      m.querySelectorAll(".sc-row").forEach(function(row){var id=row.dataset.ot,dk=row.dataset.day||day2,upd=U[dk]||(U[dk]={d:dk,_mod:t,r:{},al:{}}),rec={},any=false;
+        row.querySelectorAll("[data-k]").forEach(function(el){var x=readNum(el);rec[el.dataset.k]=x;if(x!=null)any=true});
+        if(any){upd.r[id]={o2:rec.o2,sat:rec.sat,temp:rec.temp,sp:peek(id).species||"",t:t,by:by+" (folha)"};nO++}
+        var items={},anyA=false;row.querySelectorAll("[data-f]").forEach(function(el){var g=readNum(el);if(g!=null&&g>0){items[el.dataset.f]=Math.round(g);anyA=true}});
+        if(anyA){upd.al[id]={items:items,t:t,by:by+" (folha)"};nA++;Object.keys(items).forEach(function(f){setLastFood(id,f)})}
+      });
+      if(!nO&&!nA){toast("Não há valores para gravar");return}
+      var B=FB.writeBatch(FB.db),days=Object.keys(U).sort();days.forEach(function(dk){var u=U[dk];if(!Object.keys(u.r).length)delete u.r;if(!Object.keys(u.al).length)delete u.al;B.set(FB.doc(FB.db,"diario/"+dk),u,{merge:true})});
+      setSave("saving","A guardar…");
+      B.commit().then(function(){idleSave();closeSheet();toast("Folha passada para a app: "+nO+" registos de oxigénio"+(nA?", "+nA+" de alimentação":"")+(days.length>1?" em "+days.length+" dias":""));var last=days[days.length-1];if(dOpen&&dDate!==last)openDiary(last)})
+        .catch(function(e){idleSave();toast("Não foi possível guardar: "+(e&&e.code||e))});
+    };
+  });
+}
+
 /* ================= Login, registo e aprovação ================= */
 var LOGO='<div class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>';
 var EYE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -1751,9 +1887,10 @@ function updateTeamBadge(){document.querySelectorAll("[data-nt]").forEach(functi
 function openAccount(){
   openSheet(esc(me.name),esc(me.email||"")+' · '+ROLE_L[me.role],
     (isAdminUser?'<button class="btn wide" id="ac-team" style="margin-bottom:8px">Equipa e pedidos de acesso'+(pendingCount?' ('+pendingCount+')':'')+'</button>':'')+
+    (isAdminUser?'<button class="btn ghost wide" id="ac-ai" style="margin-bottom:8px">📷 Leitura de folhas (IA)</button>':'')+
     (readOnly?'<p class="hint">Tem acesso só de leitura. Para alterar dados, peça ao administrador para o tornar editor.</p>':'')+
     '<button class="btn ghost wide" id="ac-out">Terminar sessão</button>',function(){
-    if($("ac-team"))$("ac-team").onclick=openTeam;$("ac-out").onclick=function(){closeSheet();doSignOut()};
+    if($("ac-team"))$("ac-team").onclick=openTeam;if($("ac-ai"))$("ac-ai").onclick=openAiSettings;$("ac-out").onclick=function(){closeSheet();doSignOut()};
   });
 }
 var teamUsers=[];
