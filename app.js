@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261215101907";
+var APP_VERSION="20261215111322";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -47,10 +47,12 @@ add("Text3","Text 3","exterior","Text",420,306,140,56);
 ["PP11","PP10","PP9","PP8","PP7"].forEach(function(id,j){add(id,id,"exterior","PP",20+j*84,552,74,58)});
 ["P4","P3","P2","P1"].forEach(function(id,j){add(id,id,"exterior","P",478+j*100,478,88,58)});
 ["P8","P7","P6","P5"].forEach(function(id,j){add(id,id,"exterior","P",478+j*100,552,88,58)});
-[11,10,9,8].forEach(function(n,j){add("Text"+n,"Text "+n,"exterior","Text",20+j*104,660,94,62)});
+/* Fila de baixo à esquerda: IMTA fica a seguir ao Text 11 (a numeração dos Text avança da direita para a esquerda) */
+add("IMTA","IMTA","exterior","IMTA",20,660,74,62);
+[11,10,9,8].forEach(function(n,j){add("Text"+n,"Text "+n,"exterior","Text",102+j*82,660,74,62)});
 [7,6,5,4].forEach(function(n,j){add("Text"+n,"Text "+n,"exterior","Text",478+j*124,660,112,62)});
 var BYID={};TANKS.forEach(function(t){BYID[t.id]=t});
-var GROUPS=[{k:"R",t:"Interior · R"},{k:"Text",t:"Exterior · Text"},{k:"P",t:"Exterior · P"},{k:"PP",t:"Exterior · PP"}];
+var GROUPS=[{k:"R",t:"Interior · R"},{k:"Text",t:"Exterior · Text"},{k:"P",t:"Exterior · P"},{k:"PP",t:"Exterior · PP"},{k:"IMTA",t:"Exterior · IMTA"}];
 function natural(a,b){return +a.id.replace(/\D/g,"")-+b.id.replace(/\D/g,"")}
 
 /* ================= Estado e sincronização (Firebase) ================= */
@@ -378,7 +380,7 @@ function boardHTML(){
 }
 function tankHTML(t){
   var d=peek(t.id),cd=cleanedThisWeek(t.id),cls="tank st-"+d.status+cleanCls(t.id),sub=d.species||"";
-  if(activeTreat(t.id))cls+=" treating";if(spawnOf(t.id))cls+=" spawning";if(selected===t.id)cls+=" sel";if(!matches(t))cls+=" dim";
+  if(activeTreat(t.id))cls+=" treating";if(spawnOf(t.id))cls+=" spawning";if(selected===t.id)cls+=" sel";if(!matches(t))cls+=" dim";if(t.w<80&&t.label.length>5)cls+=" tight";
   var aria=t.label+" — "+STL[d.status]+(cd?", limpo esta semana":", por limpar");
   return '<button class="'+cls+'" data-id="'+t.id+'" style="left:'+t.x+'px;top:'+t.y+'px;width:'+t.w+'px;height:'+t.h+'px" aria-label="'+esc(aria)+'"><span class="tdot"></span>'+badgeHTML(t.id)+spawnBadge(t.id)+'<span class="tid">'+esc(t.label)+'</span><span class="tsub'+(sub?'':' none')+'">'+(sub?esc(sub):'sem espécie')+'</span></button>';
 }
@@ -1454,7 +1456,7 @@ var dToday=null,dTodayKey="",dTodayOn=false,dDay=null,dPrev=null,dDate="",dUnsub
 var LASTFOOD_KEY="mwg_lastfood";
 function todayKey(){return dateVal(Date.now())}
 function dayShift(k,n){var d=new Date(k+"T12:00:00");d.setDate(d.getDate()+n);return dateVal(d.getTime())}
-var GORDER={R:0,Text:1,P:2,PP:3};
+var GORDER={R:0,Text:1,P:2,PP:3,IMTA:4};
 function byGroup(a,b){return (GORDER[a.group]-GORDER[b.group])||natural(a,b)}
 function dTanks(){return TANKS.filter(function(t){return peek(t.id).status!=="empty"}).sort(byGroup)}
 function oxyHas(r){return !!r&&(r.o2!=null||r.sat!=null||r.temp!=null)}

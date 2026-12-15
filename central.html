@@ -117,8 +117,9 @@ for (let i = 1; i <= 12; i++) TANKS.push({ id: "R" + i, label: "R" + i, group: "
 for (let i = 1; i <= 11; i++) TANKS.push({ id: "Text" + i, label: "Text " + i, group: "Text" });
 for (let i = 1; i <= 8; i++) TANKS.push({ id: "P" + i, label: "P" + i, group: "P" });
 [1, 2, 3, 4, 5, 7, 8, 9, 10, 11].forEach(i => TANKS.push({ id: "PP" + i, label: "PP" + i, group: "PP" }));
+TANKS.push({ id: "IMTA", label: "IMTA", group: "IMTA" });
 const BYID = {}; TANKS.forEach((t, i) => { t.ord = i; BYID[t.id] = t; });
-const GROUPS = { R: "Interiores (R)", Text: "Exteriores Text", P: "Exteriores P", PP: "Exteriores PP" };
+const GROUPS = { R: "Interiores (R)", Text: "Exteriores Text", P: "Exteriores P", PP: "Exteriores PP", IMTA: "IMTA" };
 const OUTL = { banco: "Banco alimentar", externo: "Tanque fora do mapa", pessoa: "Levado por pessoa", outro: "Outro destino" };
 const MES_L = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
