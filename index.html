@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="modulepreload" href="app.js?v=20261215113348">
+<link rel="modulepreload" href="app.js?v=20261215120516">
 <link rel="modulepreload" href="firebase.js">
 <link rel="modulepreload" href="qr.js">
 <link rel="modulepreload" href="xlsx.js">
@@ -718,20 +718,37 @@ a.mm-item{text-decoration:none}
 .sc-d{display:block;font-size:11px;color:var(--muted);font-weight:600}
 .tank.tight .tid{font-size:14px;white-space:nowrap;letter-spacing:-.02em}
 
-/* v29 amostragens (IMTA) */
+/* v29-30 amostragens (IMTA) */
 :root{--smp:#2f7fd1}
-.smpbox{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:18px;background:var(--surface)}
-.smp-last{display:grid;gap:6px;margin-bottom:10px}.smp-last div{display:grid;grid-template-columns:1fr auto;gap:0 8px}.smp-last b{font-size:14px}.smp-last span{font-weight:600;text-align:right}.smp-last small{color:var(--muted);font-size:11.5px}
+.smpbox{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:18px;background:var(--surface)}
+.smp-last{display:grid;gap:6px;margin-bottom:10px}
+.smp-li{display:flex;justify-content:space-between;gap:10px;align-items:center;border:0;background:var(--surface2);border-radius:10px;padding:9px 11px;text-align:left;color:var(--text);font:inherit;cursor:pointer}
+.smp-li b{display:block;font-size:14.5px}.smp-li small{display:block;color:var(--muted);font-size:12px}.smp-li .r{text-align:right}
 .btn.smp{background:var(--smp);color:#fff}
-.smp-org{font-weight:700;margin:10px 0 4px;color:var(--smp)}
-.smp-batch{margin:10px 0 4px;font-size:13.5px}.smp-batch summary{cursor:pointer;color:var(--accent);font-weight:600}
-.smpform .eres{background:color-mix(in srgb,var(--smp) 7%,var(--surface2))}
-.smpform .cnt-add{background:var(--smp)}
+.smp-org{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;margin:14px 0 6px;color:var(--smp);font-size:15px}.smp-org span{color:var(--muted);font-weight:500;font-size:12.5px}
+.smp-tl{position:relative;padding-left:16px;display:flex;flex-direction:column;gap:8px}
+.smp-tl::before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.smp-ti{position:relative;display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer}
+.smp-ti:hover{border-color:var(--smp)}
+.smp-ti .dot{position:absolute;left:-16px;top:14px;width:12px;height:12px;border-radius:50%;background:var(--smp);box-shadow:0 0 0 3px var(--surface)}.smp-ti .dot.first{background:var(--surface);border:3px solid var(--smp)}
+.smp-ti .h{display:flex;justify-content:space-between;align-items:baseline}.smp-ti .h b{font-size:15px}.smp-ti .h span{color:var(--muted);font-size:13px;font-weight:600}
+.smp-ti .v{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}.smp-ti .v small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.smp-ti .v b{font-size:14px}
+.smp-ti .o{font-size:12.5px;color:var(--muted);margin-top:6px}
+.smp-hdr{display:flex;justify-content:space-between;align-items:center;gap:10px;background:color-mix(in srgb,var(--smp) 10%,var(--surface));border-radius:12px;padding:10px 12px}
+.smp-hdr b{font-family:var(--display);font-size:20px;color:var(--smp);display:block}.smp-hdr span{font-size:12.5px;color:var(--muted)}
+.smp-hdr input{width:auto;font-weight:600}
+.smp-orgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.smp-orgs .tkc{min-width:0;padding:8px 12px;font-size:14px}.smp-orgs .tkc.on{background:var(--smp);border-color:var(--smp)}
+.smp-orgs input{flex:1;min-width:110px;padding:8px 10px}
+.smp-batch{margin:8px 0 0;font-size:13px}.smp-batch summary{cursor:pointer;color:var(--accent);font-weight:600}
+.smpform .cnt-add{background:var(--smp)}.smpform .cnt-in input{font-size:18px}
+.smp-res{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;background:color-mix(in srgb,var(--smp) 7%,var(--surface2));border-radius:12px;padding:10px}
+.smp-k small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}.smp-k b{font-size:14px}
+.smp-k.big b{font-family:var(--display);font-size:19px}
 </style>
 </head>
 <body>
 <div id="root"><div class="auth"><div class="auth-card"><p class="auth-p">A carregar…</p></div></div></div>
 <noscript>Esta app precisa de JavaScript.</noscript>
-<script type="module" src="app.js?v=20261215113348"></script>
+<script type="module" src="app.js?v=20261215120516"></script>
 </body>
 </html>

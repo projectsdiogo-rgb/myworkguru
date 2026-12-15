@@ -275,11 +275,12 @@ function data_desovas() {
   return { cols, rows };
 }
 function data_amostragens() {
-  const cols = [C("t", "Data", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("org", "Organismo"), C("n", "Amostrados", { num: 0 }), C("mean", "Peso médio (g)", { num: 2 }), C("sd", "Desvio (g)", { num: 2 }), C("min", "Mín. (g)", { num: 1 }), C("max", "Máx. (g)", { num: 1 }), C("nTotal", "Nº no tanque", { num: 0 }), C("bio", "Biomassa (kg)", { num: 2 }), C("dead", "Mortos", { num: 0 }), C("mort", "Mortalidade (%)", { num: 1 }), C("gDay", "Cresc. (g/dia)", { num: 2 }), C("sgr", "TCE (%/dia)", { num: 2 }), C("obs", "Observações", { wrap: 1 }), C("by", "Por")];
+  const cols = [C("t", "Data", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("org", "Organismo"), C("no", "Amostragem"), C("n", "Amostrados", { num: 0 }), C("mean", "Peso médio (g)", { num: 2 }), C("sd", "Desvio (g)", { num: 2 }), C("min", "Mín. (g)", { num: 1 }), C("max", "Máx. (g)", { num: 1 }), C("nTotal", "Nº no tanque", { num: 0 }), C("bio", "Biomassa (kg)", { num: 2 }), C("dead", "Mortos", { num: 0 }), C("mort", "Mortalidade (%)", { num: 1 }), C("gDay", "Cresc. (g/dia)", { num: 2 }), C("sgr", "TCE (%/dia)", { num: 2 }), C("obs", "Observações", { wrap: 1 }), C("by", "Por")];
   const rows = [];
   Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; const L = (S.tanks[id].samples || []).slice().sort((a, b) => a.t - b.t);
     L.forEach((s, i) => { if (!inPeriod(s.t)) return; const prev = L.slice(0, i).filter(x => x.org === s.org).pop() || null, c = sampleCalc(s, prev);
-      rows.push({ t: s.t, tank: id, org: s.org || "", n: c.n, mean: c.mean, sd: c.sd, min: c.min, max: c.max, nTotal: s.nTotal, bio: c.bio, dead: s.dead, mort: c.mort, gDay: c.gDay, sgr: c.sgr, obs: s.obs || "", by: s.by || "" }); }); });
+      const k = L.slice(0, i + 1).filter(x => x.org === s.org).length;
+      rows.push({ t: s.t, tank: id, org: s.org || "", no: k === 1 ? "Inicial" : "Amostragem " + k, n: c.n, mean: c.mean, sd: c.sd, min: c.min, max: c.max, nTotal: s.nTotal, bio: c.bio, dead: s.dead, mort: c.mort, gDay: c.gDay, sgr: c.sgr, obs: s.obs || "", by: s.by || "" }); }); });
   return { cols, rows };
 }
 function data_pesagens() {
