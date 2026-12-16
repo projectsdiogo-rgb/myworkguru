@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261216175152";
+var APP_VERSION="20261216180442";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1769,16 +1769,18 @@ function exportDiary(month){
    Fluxo: fotografia → preparação da imagem (endireitar tamanho, cinzento, contraste) → IA devolve JSON → ecrã de confirmação → gravar no dia. */
 var aiCfg=null;
 function loadAiCfg(){if(aiCfg)return Promise.resolve(aiCfg);return FB.getDoc(FB.doc(FB.db,"config/ai")).then(function(s){aiCfg=s.exists()?s.data():{};return aiCfg}).catch(function(){aiCfg={};return aiCfg})}
+function keyHint(k){k=String(k||"");return k.length>8?k.slice(0,4)+"…"+k.slice(-4):"…"}
 function openAiSettings(){
   loadAiCfg().then(function(c){
     openSheet("Leitura de folhas (IA)","Serviço usado para ler as fotografias das folhas de registo",
       '<div class="field"><label class="lbl" for="ai-p">Serviço</label><select id="ai-p" class="selectf"><option value="gemini"'+(c.provider!=="claude"?' selected':'')+'>Google Gemini</option><option value="claude"'+(c.provider==="claude"?' selected':'')+'>Anthropic Claude</option></select></div>'+
-      '<div class="field"><label class="lbl" for="ai-k">Chave de acesso (API key)</label><input id="ai-k" type="password" autocomplete="off" placeholder="'+(c.key?"•••••• (guardada — deixe vazio para manter)":"Cole aqui a chave")+'"></div>'+
+      '<div class="field"><label class="lbl" for="ai-k">Chave de acesso (API key)</label><input id="ai-k" type="text" name="mwg-ai-key-'+Date.now()+'" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore class="keyin" placeholder="'+(c.key?"Chave guardada ("+keyHint(c.key)+") — deixe vazio para manter":"Cole aqui a chave")+'"></div>'+
       '<div class="field"><label class="lbl" for="ai-m">Modelo <small>(opcional)</small></label><input id="ai-m" value="'+esc(c.model||"")+'" placeholder="Automático"></div>'+
       '<p class="hint">Gemini: crie a chave em aistudio.google.com → "Get API key". Claude: em console.anthropic.com → "API keys". A chave fica guardada na base de dados da app e só os editores a podem usar.</p>'+
       '<div class="row"><button class="btn" id="ai-save" style="flex:1">Guardar</button>'+(c.key?'<button class="btn ghost" id="ai-del">Apagar chave</button>':'')+'</div>',function(){
       $("ai-save").onclick=function(){var k=$("ai-k").value.trim(),n={provider:$("ai-p").value,model:$("ai-m").value.trim(),key:k||c.key||"",by:me?me.name:"",t:Date.now()};
         if(!n.key){toast("Cole a chave de acesso");return}
+        if(k&&(k.length<20||/\s/.test(k))){toast("Isto não parece uma chave de API (é demasiado curta). Cole a chave copiada do AI Studio.");return}
         FB.setDoc(FB.doc(FB.db,"config/ai"),n).then(function(){aiCfg=n;closeSheet();toast("Leitura de folhas configurada")}).catch(function(e){toast("Erro ao guardar: "+(e&&e.code||e)+" — confirme as regras do Firebase")})};
       if($("ai-del"))$("ai-del").onclick=function(){FB.setDoc(FB.doc(FB.db,"config/ai"),{provider:c.provider||"gemini",key:"",model:""}).then(function(){aiCfg=null;closeSheet();toast("Chave apagada")})};
     });
