@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261215120516";
+var APP_VERSION="20261216174819";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1806,12 +1806,15 @@ function scanPrompt(){
    "Responde só com JSON neste formato:\n"+
    "{\"data\":\"AAAA-MM-DD ou null\",\"linhas\":[{\"tanque\":\"R1\",\"data\":\"AAAA-MM-DD (só se cada linha for um dia)\",\"o2\":5.7,\"sat\":75.5,\"temp\":18.9,\"alimento\":[{\"nome\":\"7mmSH Sparos\",\"g\":800}],\"duvida\":[\"o2\"]}]}";
 }
+/* Escolhe sozinho o modelo Gemini mais recente que aceita imagens (os nomes mudam com frequência) */
 function aiPickGemini(key){
   if(aiCfg&&aiCfg.model)return Promise.resolve(aiCfg.model);
   return fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key="+encodeURIComponent(key)).then(function(r){return r.json()}).then(function(j){
-    var L=(j.models||[]).filter(function(m){return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0&&/gemini-[\d.]+-flash$/.test(m.name.replace("models/",""))}).map(function(m){return m.name.replace("models/","")});
-    L.sort(function(a,b){var x=parseFloat(a.split("-")[1]),y=parseFloat(b.split("-")[1]);return y-x});
-    return L[0]||"gemini-2.5-flash";
+    var L=(j.models||[]).filter(function(m){var n=m.name.replace("models/","");return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0&&/^gemini-/.test(n)&&!/embed|tts|audio|image-gen|imagen|live|native|aqa|exp|preview|lite/i.test(n)}).map(function(m){return m.name.replace("models/","")});
+    function ver(n){var m=n.match(/^gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0}
+    L.sort(function(a,b){return (ver(b)-ver(a))||((/flash/.test(b)?1:0)-(/flash/.test(a)?1:0))});
+    var flash=L.filter(function(n){return /flash/.test(n)});
+    return flash[0]||L[0]||"gemini-2.5-flash";
   }).catch(function(){return "gemini-2.5-flash"});
 }
 function aiRead(dataUrl){
