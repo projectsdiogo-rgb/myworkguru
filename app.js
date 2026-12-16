@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261216174819";
+var APP_VERSION="20261216175152";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1809,7 +1809,7 @@ function scanPrompt(){
 /* Escolhe sozinho o modelo Gemini mais recente que aceita imagens (os nomes mudam com frequência) */
 function aiPickGemini(key){
   if(aiCfg&&aiCfg.model)return Promise.resolve(aiCfg.model);
-  return fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key="+encodeURIComponent(key)).then(function(r){return r.json()}).then(function(j){
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",{headers:{"x-goog-api-key":key}}).then(function(r){return r.json()}).then(function(j){
     var L=(j.models||[]).filter(function(m){var n=m.name.replace("models/","");return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0&&/^gemini-/.test(n)&&!/embed|tts|audio|image-gen|imagen|live|native|aqa|exp|preview|lite/i.test(n)}).map(function(m){return m.name.replace("models/","")});
     function ver(n){var m=n.match(/^gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0}
     L.sort(function(a,b){return (ver(b)-ver(a))||((/flash/.test(b)?1:0)-(/flash/.test(a)?1:0))});
@@ -1827,7 +1827,7 @@ function aiRead(dataUrl){
         .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));return (j.content||[]).map(function(x){return x.text||""}).join("")})});
     }
     return aiPickGemini(c.key).then(function(model){
-      return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent?key="+encodeURIComponent(c.key),{method:"POST",headers:{"content-type":"application/json"},
+      return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":c.key},
         body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}})})
         .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));var p=(((j.candidates||[])[0]||{}).content||{}).parts||[];return p.map(function(x){return x.text||""}).join("")})});
     });
