@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261216180442";
+var APP_VERSION="20261216180944";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1850,8 +1850,14 @@ function startScan(){
   if(readOnly){toast("Só leitura — não tem permissão para alterar");return}
   loadAiCfg().then(function(c){
     if(!c||!c.key){if(isAdminUser){toast("Primeiro configure o serviço de leitura");openAiSettings()}else toast("A leitura de folhas ainda não está configurada. Peça ao administrador.");return}
-    var inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.setAttribute("capture","environment");inp.style.display="none";document.body.appendChild(inp);
-    inp.onchange=function(){var f=inp.files&&inp.files[0];inp.remove();if(!f)return;runScan(f)};inp.click();
+    function pick(cam){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";if(cam)inp.setAttribute("capture","environment");inp.style.display="none";document.body.appendChild(inp);
+      inp.onchange=function(){var f=inp.files&&inp.files[0];inp.remove();if(!f)return;runScan(f)};inp.click()}
+    openSheet("Ler folha de registo","Fotografe a folha inteira, de frente e com boa luz",
+      '<div class="scan-pick"><button class="btn" id="sc-cam"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tirar fotografia</button>'+
+      '<button class="btn ghost" id="sc-gal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>Escolher da galeria</button></div>',function(){
+      $("sc-cam").onclick=function(){closeSheet();pick(true)};
+      $("sc-gal").onclick=function(){closeSheet();pick(false)};
+    });
   });
 }
 function runScan(file){
