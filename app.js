@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261216181432";
+var APP_VERSION="20261216182131";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[

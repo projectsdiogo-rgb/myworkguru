@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="modulepreload" href="app.js?v=20261216181432">
+<link rel="modulepreload" href="app.js?v=20261216182131">
 <link rel="modulepreload" href="firebase.js">
 <link rel="modulepreload" href="qr.js">
 <link rel="modulepreload" href="xlsx.js">
@@ -746,11 +746,17 @@ a.mm-item{text-decoration:none}
 .smp-k.big b{font-family:var(--display);font-size:19px}
 .keyin{-webkit-text-security:disc;font-family:monospace}
 .scan-pick{display:grid;gap:10px}.scan-pick .btn{justify-content:center;padding:16px;font-size:16px;gap:10px;display:flex;align-items:center}
+
+/* v31 campos do ecrã de confirmação da leitura legíveis (modo escuro / iPhone) */
+#fmodal .oxy-in,.sc-row input{background:var(--bg);color:var(--text);-webkit-text-fill-color:var(--text);border:1px solid var(--line);border-radius:9px;outline:none;font-weight:600}
+#fmodal .oxy-in:focus{border-color:var(--accent)}
+#fmodal .oxy-in.doubt{background:color-mix(in srgb,#ffb020 22%,var(--bg))!important;border-color:#e0a020!important;color:var(--text);-webkit-text-fill-color:var(--text)}
+.sc-row>b{color:var(--text)}
 </style>
 </head>
 <body>
 <div id="root"><div class="auth"><div class="auth-card"><p class="auth-p">A carregar…</p></div></div></div>
 <noscript>Esta app precisa de JavaScript.</noscript>
-<script type="module" src="app.js?v=20261216181432"></script>
+<script type="module" src="app.js?v=20261216182131"></script>
 </body>
 </html>
