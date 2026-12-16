@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261216180944";
+var APP_VERSION="20261216181232";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1808,17 +1808,21 @@ function scanPrompt(){
    "Responde só com JSON neste formato:\n"+
    "{\"data\":\"AAAA-MM-DD ou null\",\"linhas\":[{\"tanque\":\"R1\",\"data\":\"AAAA-MM-DD (só se cada linha for um dia)\",\"o2\":5.7,\"sat\":75.5,\"temp\":18.9,\"alimento\":[{\"nome\":\"7mmSH Sparos\",\"g\":800}],\"duvida\":[\"o2\"]}]}";
 }
-/* Escolhe sozinho o modelo Gemini mais recente que aceita imagens (os nomes mudam com frequência) */
-function aiPickGemini(key){
-  if(aiCfg&&aiCfg.model)return Promise.resolve(aiCfg.model);
+/* Lista de modelos Gemini que aceitam imagens, do melhor para o pior (os nomes mudam com frequência).
+   Se um estiver sobrecarregado, a leitura tenta o seguinte. */
+function aiGeminiModels(key){
+  if(aiCfg&&aiCfg.model)return Promise.resolve([aiCfg.model]);
   return fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",{headers:{"x-goog-api-key":key}}).then(function(r){return r.json()}).then(function(j){
-    var L=(j.models||[]).filter(function(m){var n=m.name.replace("models/","");return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0&&/^gemini-/.test(n)&&!/embed|tts|audio|image-gen|imagen|live|native|aqa|exp|preview|lite/i.test(n)}).map(function(m){return m.name.replace("models/","")});
+    var L=(j.models||[]).filter(function(m){var n=m.name.replace("models/","");return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0&&/^gemini-/.test(n)&&!/embed|tts|audio|image-gen|imagen|live|native|aqa|exp|robotics|computer/i.test(n)}).map(function(m){return m.name.replace("models/","")});
     function ver(n){var m=n.match(/^gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0}
-    L.sort(function(a,b){return (ver(b)-ver(a))||((/flash/.test(b)?1:0)-(/flash/.test(a)?1:0))});
-    var flash=L.filter(function(n){return /flash/.test(n)});
-    return flash[0]||L[0]||"gemini-2.5-flash";
-  }).catch(function(){return "gemini-2.5-flash"});
+    function rank(n){return /flash/.test(n)&&!/lite/.test(n)?3:/pro/.test(n)?2:/lite/.test(n)?1:2}
+    L.sort(function(a,b){return (ver(b)-ver(a))||(rank(b)-rank(a))||(/preview/.test(a)-/preview/.test(b))});
+    var flash=L.filter(function(n){return /flash/.test(n)&&!/lite/.test(n)}),rest=L.filter(function(n){return flash.indexOf(n)<0});
+    var out=flash.slice(0,3).concat(rest.slice(0,3));return out.length?out:["gemini-2.5-flash"];
+  }).catch(function(){return ["gemini-2.5-flash"]});
 }
+function aiBusy(e){return /high demand|overloaded|unavailable|try again|503|429|RESOURCE_EXHAUSTED|rate/i.test(String(e&&e.message||e))}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function aiRead(dataUrl){
   return loadAiCfg().then(function(c){
     if(!c||!c.key)throw new Error("NOKEY");
@@ -1828,10 +1832,18 @@ function aiRead(dataUrl){
         body:JSON.stringify({model:c.model||"claude-sonnet-5-5",max_tokens:4000,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}},{type:"text",text:prompt}]}]})})
         .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));return (j.content||[]).map(function(x){return x.text||""}).join("")})});
     }
-    return aiPickGemini(c.key).then(function(model){
+    function call(model){
       return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":c.key},
         body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}})})
         .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));var p=(((j.candidates||[])[0]||{}).content||{}).parts||[];return p.map(function(x){return x.text||""}).join("")})});
+    }
+    return aiGeminiModels(c.key).then(function(models){
+      var tries=[];models.forEach(function(m,i){tries.push([m,0]);if(i===0)tries.push([m,2500])});tries.push([models[0],6000]);
+      var lastErr=null;
+      function next(i){if(i>=tries.length)throw lastErr||new Error("Sem resposta");var t=tries[i];
+        if($("sc-st"))$("sc-st").textContent=i?"O serviço está ocupado, a tentar de novo ("+(i+1)+")…":"A ler os valores…";
+        return sleep(t[1]).then(function(){return call(t[0])}).catch(function(e){lastErr=e;if(aiBusy(e))return next(i+1);throw e})}
+      return next(0);
     });
   }).then(function(txt){
     var m=String(txt).match(/\{[\s\S]*\}/);if(!m)throw new Error("Resposta sem dados");return JSON.parse(m[0]);
@@ -1864,8 +1876,9 @@ function runScan(file){
   openSheet("A ler a folha…","Pode demorar uns segundos",'<div class="scan-wait"><div class="spin"></div><p id="sc-st">A preparar a fotografia…</p></div>',function(){});
   prepScan(file).then(function(url){if($("sc-st"))$("sc-st").textContent="A ler os valores…";return aiRead(url).then(function(j){return{j:j,url:url}})})
   .then(function(res){showScanReview(res.j,res.url)})
-  .catch(function(e){var msg=e&&e.message==="NOKEY"?"A leitura de folhas não está configurada.":"Não foi possível ler a folha: "+(e&&e.message||e);
-    openSheet("Leitura da folha","",'<p class="empty" style="color:var(--alert)">'+esc(msg)+'</p><p class="hint">Experimente outra fotografia: folha inteira, de frente, com boa luz e sem sombras.</p><button class="btn wide" id="sc-again">Tirar outra fotografia</button>',function(){$("sc-again").onclick=function(){closeSheet();startScan()}})});
+  .catch(function(e){var msg=e&&e.message==="NOKEY"?"A leitura de folhas não está configurada.":aiBusy(e)?"O serviço de leitura (Gemini) está muito ocupado neste momento. Espere um minuto e tente de novo — a fotografia pode ser a mesma.":/API key|API_KEY|permission|403|401/i.test(String(e&&e.message))?"A chave de acesso foi recusada. Confirme a chave em 📷 Leitura de folhas (IA).":"Não foi possível ler a folha: "+(e&&e.message||e);
+    openSheet("Leitura da folha","",'<p class="empty" style="color:var(--alert)">'+esc(msg)+'</p>'+(aiBusy(e)?'':'<p class="hint">Se o problema for a fotografia: folha inteira, de frente, com boa luz e sem sombras.</p>')+
+      '<div class="scan-pick"><button class="btn" id="sc-retry">Tentar de novo com a mesma fotografia</button><button class="btn ghost" id="sc-again">Usar outra fotografia</button></div>',function(){$("sc-retry").onclick=function(){closeSheet();runScan(file)};$("sc-again").onclick=function(){closeSheet();startScan()}})});
 }
 function showScanReview(j,url){
   var rows={},unknown=[];
