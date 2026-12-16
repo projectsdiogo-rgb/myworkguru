@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261216181232";
+var APP_VERSION="20261216181432";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1817,8 +1817,9 @@ function aiGeminiModels(key){
     function ver(n){var m=n.match(/^gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0}
     function rank(n){return /flash/.test(n)&&!/lite/.test(n)?3:/pro/.test(n)?2:/lite/.test(n)?1:2}
     L.sort(function(a,b){return (ver(b)-ver(a))||(rank(b)-rank(a))||(/preview/.test(a)-/preview/.test(b))});
-    var flash=L.filter(function(n){return /flash/.test(n)&&!/lite/.test(n)}),rest=L.filter(function(n){return flash.indexOf(n)<0});
-    var out=flash.slice(0,3).concat(rest.slice(0,3));return out.length?out:["gemini-2.5-flash"];
+    /* Só modelos "Flash" (os do nível gratuito); os Pro e topo de gama ficam de fora */
+    var flash=L.filter(function(n){return /flash/.test(n)&&!/lite/.test(n)}),lite=L.filter(function(n){return /flash-lite/.test(n)});
+    var out=flash.slice(0,3).concat(lite.slice(0,2));return out.length?out:["gemini-2.5-flash"];
   }).catch(function(){return ["gemini-2.5-flash"]});
 }
 function aiBusy(e){return /high demand|overloaded|unavailable|try again|503|429|RESOURCE_EXHAUSTED|rate/i.test(String(e&&e.message||e))}
