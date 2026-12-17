@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261217110945";
+var APP_VERSION="20261217112929";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -309,7 +309,7 @@ function spawnBadge(id){var sp=spawnOf(id);if(!sp)return"";var n=spawnDays(sp);r
 function spawnCount(){return TANKS.filter(function(t){return spawnOf(t.id)}).length}
 function startSpawn(id,when,note){var td=tankData(id);td.spawn={since:when,note:note||"",by:me?me.name:""};td.updatedAt=Date.now();logTo(td,"Desova / posturas assinaladas"+(note?": "+note:"")+(Math.abs(Date.now()-when)>36e5?" (desde "+fmt(when)+")":""));persist(BYID[id].label+": desova assinalada");refreshTank(id);renderPanel();updatePostBadge();if(ui.tab==="posturas")viewPosturas()}
 /* Recolhas com dados (viáveis, contagens, etc.) feitas entre duas datas */
-function lotHasData(l){return l&&(l.cV!=null||l.cI!=null||l.epg!=null||l.gV!=null||l.gI!=null||l.gInc!=null||(l.ecl&&l.ecl.counts&&l.ecl.counts.length)||(l.sob&&l.sob.counts&&l.sob.counts.length))}
+function lotHasData(l){return l&&((l.epgS&&l.epgS.length)||l.cV!=null||l.cI!=null||l.epg!=null||l.gV!=null||l.gI!=null||l.gInc!=null||(l.ecl&&l.ecl.counts&&l.ecl.counts.length)||(l.sob&&l.sob.counts&&l.sob.counts.length))}
 function lotsBetween(id,a,b){return (peek(id).eggLots||[]).filter(function(l){return l.t>=a-36e5&&l.t<=b+36e5&&lotHasData(l)})}
 function endSpawn(id){var td=tankData(id),sp=td.spawn;if(!sp)return;var now=Date.now(),hasData=lotsBetween(id,sp.since,now).length>0;
   if(hasData)td.spawns=(td.spawns||[]).concat([{start:sp.since,end:now,note:sp.note||""}]).slice(-30);delete td.spawn;td.updatedAt=Date.now();
@@ -1024,17 +1024,20 @@ function eggLots(id){return (peek(id).eggLots||[]).slice().sort(function(a,b){re
 function nf(v,d){return v==null||!isFinite(v)?"—":(+v).toLocaleString("pt-PT",{maximumFractionDigits:d==null?1:d})}
 function parseDec(s){return String(s||"").split(/[\s;]+/).map(function(x){return parseFloat(x.replace(",","."))}).filter(function(x){return isFinite(x)&&x>=0})}
 function parseCounts(s){return String(s||"").split(/[\s;,]+/).map(function(x){return parseFloat(x.replace(",","."))}).filter(function(x){return isFinite(x)&&x>=0})}
+/* Média de ovos em 1 g por dia (cada recolha com pesagens) — por tanque ou de todos */
+function epgDays(onlyId,cur,curTank){var D={};TANKS.forEach(function(t){if(onlyId&&t.id!==onlyId)return;var A=(peek(t.id).eggLots||[]).filter(function(l){return !cur||l.id!==cur.id});if(cur&&curTank===t.id)A=A.concat([cur]);A.forEach(function(l){var c=eggCalc(l);if(c.epg==null)return;var k=t.id+"|"+new Date(l.t).toDateString();(D[k]=D[k]||[]).push(c.epg)})});var V=Object.keys(D).map(function(k){return meanOf(D[k])});return {n:V.length,mean:meanOf(V)}}
 function meanOf(a){return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}
 /* Todos os cálculos do protocolo num só sítio */
 function eggCalc(L){
   var r={},n=function(v){return v==null||v===""?null:+v};
-  var epg=n(L.epg),gV=n(L.gV),gI=n(L.gI),gInc=n(L.gInc)!=null?n(L.gInc):gV;
+  var ps=(L.epgS||[]).filter(function(x){return x&&x.w>0&&x.n>0});r.epgN=ps.length;r.epgList=ps.map(function(x){return x.n/x.w});if(ps.length)r.epgMean=meanOf(r.epgList);
+  var epg=r.epgMean!=null?r.epgMean:n(L.epg),gV=n(L.gV),gI=n(L.gI),gInc=n(L.gInc)!=null?n(L.gInc):gV;
   r.gTot=gV!=null||gI!=null?(gV||0)+(gI||0):null;
   r.viabPeso=r.gTot?(gV||0)/r.gTot*100:null;
   var cV=n(L.cV),cI=n(L.cI);r.cTot=cV!=null||cI!=null?(cV||0)+(cI||0):null;
   r.viabLupa=r.cTot?(cV||0)/r.cTot*100:null;
   r.viab=r.viabPeso!=null?r.viabPeso:r.viabLupa;
-  r.ovosV=epg!=null&&gV!=null?epg*gV:null;
+  r.epg=epg;r.ovosV=epg!=null&&gV!=null?epg*gV:null;
   r.gInc=gInc;
   r.esperadas=epg!=null&&gInc!=null?epg*gInc:null;
   r.dT=n(L.tTank)!=null&&n(L.tInc)!=null?Math.abs(n(L.tInc)-n(L.tTank)):null;
@@ -1086,6 +1089,7 @@ function openEggLot(id,lid,at){
   var td=tankData(id),isNew=!lid,L=isNew?{id:newId("e"),t:at||Date.now(),ecl:{counts:[]},sob:{counts:[]}}:clean((td.eggLots||[]).filter(function(x){return x.id===lid})[0]||{});
   if(!L.id){toast("Recolha não encontrada");return}
   L.ecl=L.ecl||{counts:[]};L.sob=L.sob||{counts:[]};
+  var EPG=(L.epgS||[]).map(function(x){return {w:x.w,n:x.n}});
   function v(x){return x==null?"":String(x).replace(".",",")}
   function F(idf,label,val,unit,ph){return '<div class="field"><label class="lbl" for="'+idf+'">'+label+(unit?' <small>('+unit+')</small>':'')+'</label><input id="'+idf+'" inputmode="decimal" autocomplete="off" value="'+v(val)+'"'+(ph?' placeholder="'+ph+'"':'')+'></div>'}
   function R(idr,label){return '<div class="er"><span>'+label+'</span><b id="'+idr+'">—</b></div>'}
@@ -1097,8 +1101,14 @@ function openEggLot(id,lid,at){
       F("e-cv","Ovos viáveis contados",L.cV,"nº")+F("e-ci","Ovos inviáveis contados",L.cI,"nº")+
     '</div><div class="eres">'+R("r-vlupa","Viabilidade à lupa")+'</div>'+
     '<div class="esub">⚖️ Pesagem dos ovos</div><div class="formgrid">'+
-      F("e-epg","Ovos em 1 g",L.epg,"contagem","Ex.: 1500")+F("e-gv","Ovos viáveis",L.gV,"g")+F("e-gi","Ovos inviáveis",L.gI,"g")+
-    '</div><div class="eres">'+R("r-viab","Viabilidade por peso")+R("r-ovosv","Nº estimado de ovos viáveis")+'</div></details>'+
+      
+    '</div><div class="field full"><label class="lbl">Ovos em 1 g — pesagens de amostra <small>(peso em g + nº de ovos contados à lupa)</small></label>'+
+      '<div class="epg-list" id="epg-list"></div>'+
+      (readOnly?'':'<div class="epg-in"><input id="epg-w" inputmode="decimal" autocomplete="off" placeholder="Peso (g)"><input id="epg-n" inputmode="numeric" autocomplete="off" placeholder="Nº ovos"><button type="button" class="btn spawn" id="epg-add">+ Adicionar</button></div>')+
+      '<div class="hint" style="margin:4px 0 0">Cada pesagem dá nº de ovos ÷ peso; a app faz a média. Sem pesagens, pode escrever o valor diretamente abaixo.</div></div>'+
+    '<div class="formgrid">'+
+      F("e-epg","Ovos em 1 g (valor direto)",L.epgS&&L.epgS.length?"":L.epg,"contagem","Ex.: 1500")+F("e-gv","Ovos viáveis",L.gV,"g")+F("e-gi","Ovos inviáveis",L.gI,"g")+
+    '</div><div class="eres">'+R("r-epg","Ovos em 1 g (média do dia)")+R("r-epgt","Média de todos os dias · "+esc(BYID[id].label))+R("r-epga","Média de todos os dias · todos os tanques")+R("r-viab","Viabilidade por peso")+R("r-ovosv","Nº estimado de ovos viáveis")+'</div></details>'+
     '<details class="estep"'+(isNew?'':' open')+'><summary><i>2</i>Incubação e desinfeção</summary><div class="formgrid">'+
       F("e-ginc","Ovos incubados",L.gInc,"g","= viáveis")+F("e-vol2","Água para desinfeção",L.volH2O2,"L")+
       F("e-ttank","Temperatura do tanque",L.tTank,"°C")+F("e-tinc","Temperatura da incubadora",L.tInc,"°C")+
@@ -1118,7 +1128,7 @@ function openEggLot(id,lid,at){
     (readOnly?'':'<div class="row esave"><button class="btn" id="e-save" style="flex:1">Guardar recolha</button>'+(isNew?'':'<button class="btn ghost" id="e-del">Apagar</button>')+'</div>')+
     '<details class="eproto"><summary>Ver fórmulas usadas</summary><ul>'+
       '<li><b>Viabilidade à lupa</b> = ovos viáveis contados ÷ total de ovos contados × 100</li>'+
-      '<li><b>Viabilidade por peso</b> = g viáveis ÷ (g viáveis + g inviáveis) × 100</li>'+
+      '<li><b>Ovos em 1 g</b> = média de (nº de ovos contados ÷ peso da amostra) das pesagens do dia; as médias gerais são a média das médias diárias</li><li><b>Viabilidade por peso</b> = g viáveis ÷ (g viáveis + g inviáveis) × 100</li>'+
       '<li><b>Larvas esperadas</b> = ovos em 1 g × g de ovos incubados</li>'+
       '<li><b>Larvas eclodidas</b> = média das pipetagens (por mL) × volume do balde (mL)</li>'+
       '<li><b>Taxa de eclosão</b> = larvas eclodidas ÷ larvas esperadas × 100</li>'+
@@ -1130,7 +1140,7 @@ function openEggLot(id,lid,at){
     function num(idf){var el=$(idf);if(!el)return null;var s=String(el.value).replace(",",".").trim();if(s==="")return null;var x=parseFloat(s);return isFinite(x)?x:null}
     function read(){
       var d=$("e-date").value;L.t=d?new Date(d).getTime()||L.t:L.t;L.phase=$("e-phase").value.trim();
-      L.cV=num("e-cv");L.cI=num("e-ci");L.epg=num("e-epg");L.gV=num("e-gv");L.gI=num("e-gi");L.gInc=num("e-ginc");L.volH2O2=num("e-vol2");L.tTank=num("e-ttank");L.tInc=num("e-tinc");
+      L.cV=num("e-cv");L.cI=num("e-ci");L.epgS=EPG.slice();L.epg=num("e-epg");if(EPG.length)L.epg=Math.round(meanOf(EPG.map(function(x){return x.n/x.w}))*10)/10;L.gV=num("e-gv");L.gI=num("e-gi");L.gInc=num("e-ginc");L.volH2O2=num("e-vol2");L.tTank=num("e-ttank");L.tInc=num("e-tinc");
       L.ecl={vol:num("e-evol"),counts:cntGet("e-ecnt")};
       L.sob={mouth:$("e-mouth").checked,vol:num("e-svol"),counts:cntGet("e-scnt")};
       L.notes=$("e-notes").value.trim();
@@ -1139,6 +1149,12 @@ function openEggLot(id,lid,at){
       read();var c=eggCalc(L);
       function set(idr,txt,cls){var el=$(idr);if(el){el.textContent=txt;el.className=cls||""}}
       set("r-vlupa",c.viabLupa!=null?nf(c.viabLupa,1)+" %"+" ("+nf(c.cTot,0)+" ovos)":"—",rateCls(c.viabLupa,70,50));
+      set("r-epg",c.epgN?nf(Math.round(c.epgMean),0)+" ovos/g ("+c.epgN+(c.epgN===1?" pesagem":" pesagens")+")":c.epg!=null?nf(Math.round(c.epg),0)+" ovos/g":"—");
+      if($("e-epg"))$("e-epg").disabled=!!c.epgN||readOnly;
+      (function(){
+        var tk=epgDays(id,L,id),all=epgDays(null,L,id);
+        set("r-epgt",tk.n?nf(Math.round(tk.mean),0)+" ovos/g · "+tk.n+(tk.n===1?" dia":" dias"):"—");
+        set("r-epga",all.n?nf(Math.round(all.mean),0)+" ovos/g · "+all.n+(all.n===1?" registo":" registos")+" (dia × tanque)":"—");})();
       set("r-viab",c.viabPeso!=null?nf(c.viabPeso,1)+" %":"—",rateCls(c.viabPeso,70,50));
       set("r-ovosv",c.ovosV!=null?nf(Math.round(c.ovosV),0)+" ovos":"—");
       set("r-h2o2",c.h2o2!=null?nf(c.h2o2,1)+" mL":"—");
@@ -1152,6 +1168,15 @@ function openEggLot(id,lid,at){
       set("r-lar",c.larvas!=null?nf(Math.round(c.larvas),0)+" larvas":"—");
       set("r-tsob",c.tSob!=null?nf(c.tSob,1)+" %":(c.larvas!=null?"falta a taxa de eclosão":"—"),rateCls(c.tSob,60,30));
     }
+    function epgRender(){var el=$("epg-list");if(!el)return;el.innerHTML=EPG.length?EPG.map(function(x,i){return '<button type="button" class="cnt-chip epg-chip" data-ei="'+i+'" title="Tocar para apagar"><small>'+(i+1)+'</small>'+String(x.w).replace(".",",")+' g · '+x.n+' ovos → <b>'+nf(Math.round(x.n/x.w),0)+'/g</b>'+(readOnly?'':'<i>×</i>')+'</button>'}).join(""):'<span class="hint" style="margin:0">Ainda sem pesagens.</span>'}
+    function epgPush(){var w=parseFloat(String($("epg-w").value).replace(",",".")),nn=parseFloat(String($("epg-n").value).replace(",","."));
+      if(!(w>0)){$("epg-w").focus();return}if(!(nn>0)){$("epg-n").focus();return}
+      EPG.push({w:w,n:nn});$("epg-w").value="";$("epg-n").value="";epgRender();show();$("epg-w").focus()}
+    if($("epg-add")){$("epg-add").addEventListener("pointerdown",function(e){e.preventDefault()});$("epg-add").onclick=epgPush;
+      $("epg-w").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("epg-n").focus()}});
+      $("epg-n").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();epgPush()}})}
+    $("epg-list").onclick=function(e){var b=e.target.closest("[data-ei]");if(!b||readOnly)return;EPG.splice(+b.dataset.ei,1);epgRender();show()};
+    epgRender();
     cntBind(m,show);if(readOnly)m.querySelectorAll(".cnt-in").forEach(function(x){x.style.display="none"});
     m.querySelector(".eggform").addEventListener("input",show);m.querySelector(".eggform").addEventListener("change",show);show();
     if($("e-save"))$("e-save").onclick=function(){
