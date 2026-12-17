@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261216182131";
+var APP_VERSION="20261217110945";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1768,7 +1768,7 @@ function exportDiary(month){
    A chave do serviço fica em "config/ai" no Firestore (só a equipa com acesso de edição a pode ler; só o administrador a muda).
    Fluxo: fotografia → preparação da imagem (endireitar tamanho, cinzento, contraste) → IA devolve JSON → ecrã de confirmação → gravar no dia. */
 var aiCfg=null;
-function loadAiCfg(){if(aiCfg)return Promise.resolve(aiCfg);return FB.getDoc(FB.doc(FB.db,"config/ai")).then(function(s){aiCfg=s.exists()?s.data():{};return aiCfg}).catch(function(){aiCfg={};return aiCfg})}
+function loadAiCfg(){if(aiCfg&&aiCfg.key)return Promise.resolve(aiCfg);return FB.getDoc(FB.doc(FB.db,"config/ai")).then(function(s){var d=s.exists()?s.data():{};if(d.key)aiCfg=d;return d}).catch(function(e){console.warn("config/ai",e);return {_err:String(e&&e.code||e&&e.message||e)}})}
 function keyHint(k){k=String(k||"");return k.length>8?k.slice(0,4)+"…"+k.slice(-4):"…"}
 function openAiSettings(){
   loadAiCfg().then(function(c){
@@ -1826,7 +1826,7 @@ function aiBusy(e){return /high demand|overloaded|unavailable|try again|503|429|
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function aiRead(dataUrl){
   return loadAiCfg().then(function(c){
-    if(!c||!c.key)throw new Error("NOKEY");
+    if(c&&c._err&&/permission/i.test(c._err))throw new Error("NOPERM");if(!c||!c.key)throw new Error("NOKEY");
     var b64=dataUrl.split(",")[1],prompt=scanPrompt();
     if(c.provider==="claude"){
       return fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":c.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
@@ -1877,7 +1877,7 @@ function runScan(file){
   openSheet("A ler a folha…","Pode demorar uns segundos",'<div class="scan-wait"><div class="spin"></div><p id="sc-st">A preparar a fotografia…</p></div>',function(){});
   prepScan(file).then(function(url){if($("sc-st"))$("sc-st").textContent="A ler os valores…";return aiRead(url).then(function(j){return{j:j,url:url}})})
   .then(function(res){showScanReview(res.j,res.url)})
-  .catch(function(e){var msg=e&&e.message==="NOKEY"?"A leitura de folhas não está configurada.":aiBusy(e)?"O serviço de leitura (Gemini) está muito ocupado neste momento. Espere um minuto e tente de novo — a fotografia pode ser a mesma.":/API key|API_KEY|permission|403|401/i.test(String(e&&e.message))?"A chave de acesso foi recusada. Confirme a chave em 📷 Leitura de folhas (IA).":"Não foi possível ler a folha: "+(e&&e.message||e);
+  .catch(function(e){var msg=e&&e.message==="NOPERM"?"A sua conta não tem permissão para usar a leitura de folhas. Peça ao administrador para lhe dar o papel de Editor.":e&&e.message==="NOKEY"?"A leitura de folhas não está configurada (ou não foi possível obter a chave — verifique a internet e tente de novo).":aiBusy(e)?"O serviço de leitura (Gemini) está muito ocupado neste momento. Espere um minuto e tente de novo — a fotografia pode ser a mesma.":/API key|API_KEY|permission|403|401/i.test(String(e&&e.message))?"A chave de acesso foi recusada. Confirme a chave em 📷 Leitura de folhas (IA).":"Não foi possível ler a folha: "+(e&&e.message||e);
     openSheet("Leitura da folha","",'<p class="empty" style="color:var(--alert)">'+esc(msg)+'</p>'+(aiBusy(e)?'':'<p class="hint">Se o problema for a fotografia: folha inteira, de frente, com boa luz e sem sombras.</p>')+
       '<div class="scan-pick"><button class="btn" id="sc-retry">Tentar de novo com a mesma fotografia</button><button class="btn ghost" id="sc-again">Usar outra fotografia</button></div>',function(){$("sc-retry").onclick=function(){closeSheet();runScan(file)};$("sc-again").onclick=function(){closeSheet();startScan()}})});
 }
