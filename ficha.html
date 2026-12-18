@@ -245,7 +245,7 @@ function finAlong(prof, x0, x1, side, h, col, rays, spiny) {
   let r = "";
   const R = rays || 12;
   for (let i = 0; i <= R; i++) { const k = Math.round(i * N / R), p = pts[k], q = tips[k]; r += `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)} L${q[0].toFixed(1)} ${q[1].toFixed(1)}"/>`; }
-  return `<path d="${d}" fill="${col}" fill-opacity=".78"/><g stroke="${col}" stroke-opacity=".9" stroke-width="${spiny ? 1.6 : 1}" filter="brightness(.6)">${r}</g>`;
+  return `<path d="${d}" fill="${col}" fill-opacity=".55"/><g stroke="#1d262b" stroke-opacity="${spiny ? .45 : .28}" stroke-width="${spiny ? 1.1 : .6}">${r}</g><path d="${d}" fill="none" stroke="${col}" stroke-opacity=".5" stroke-width=".6"/>`;
 }
 function raysFan(cx, cy, pts, col, w) { return `<g stroke="${col}" stroke-width="${w || 1}" stroke-opacity=".55">${pts.map(p => `<path d="M${cx} ${cy} L${p[0]} ${p[1]}"/>`).join("")}</g>`; }
 
@@ -255,9 +255,9 @@ const FISH_SPECS = {
     top: "#5d7383", mid: "#aebdc6", belly: "#f1f4f4", fin: "#7f8f98", eye: [54, 78, 8.5], tail: "fork",
     dorsal: [[90, 186, t => 10 + 20 * Math.sin(Math.PI * Math.min(1, t * 1.1)), true], [186, 236, t => 18 * Math.sin(Math.PI * (0.15 + .85 * t)) + 2, false]],
     anal: [[178, 236, t => 16 * Math.sin(Math.PI * (0.1 + .9 * t)) + 2]], pelvic: [104, 132], pect: [88, 100],
-    marks: (u) => `<path d="M36 72 Q50 62 66 66" stroke="#e8b938" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M38 72 Q50 64 64 67" stroke="#fff3c4" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".8"/>
+    marks: (u) => `<path d="M34 74 Q48 63 66 66" stroke="#d9a72c" stroke-width="3.6" fill="none" stroke-linecap="round" opacity=".85" filter="url(#${u}sf)"/>
       <ellipse cx="82" cy="72" rx="6" ry="4" fill="#26323a" opacity=".55"/>
-      <g stroke="#4d6170" stroke-width="1.6" opacity=".14">${[58, 70, 82, 94, 106].map(y => `<path d="M86 ${y} C150 ${y - 2} 210 ${y * .7 + 26} 262 ${y * .25 + 70}"/>`).join("")}</g>`
+      <g stroke="#5f7482" stroke-width="2.2" opacity=".18" filter="url(#${u}sf)">${[62, 76, 90, 104].map(y => `<path d="M92 ${y} C150 ${y - 1} 205 ${y * .8 + 18} 258 ${y * .3 + 66}"/>`).join("")}</g>`
   },
   dicentrarchus: { // robalo
     prof: [[16, 94, 96], [26, 80, 104], [46, 64, 114], [76, 52, 122], [120, 47, 125], [170, 48, 124], [215, 56, 118], [250, 72, 108], [270, 81, 102]],
@@ -282,10 +282,10 @@ const FISH_SPECS = {
   },
   epinephelus: { // mero
     prof: [[12, 92, 102], [24, 72, 114], [48, 52, 128], [84, 40, 136], [130, 38, 138], [180, 42, 134], [222, 56, 122], [252, 72, 110], [266, 78, 106]],
-    top: "#5b412c", mid: "#8a6a4a", belly: "#cdb08a", fin: "#5e4530", eye: [50, 74, 7.5], tail: "round",
+    top: "#4f3826", mid: "#85664a", belly: "#c9ad88", fin: "#5e4530", eye: [50, 74, 7.5], tail: "round", irid: false,
     dorsal: [[84, 170, t => 14 + 4 * Math.sin(Math.PI * t), true], [170, 236, t => 20 * Math.sin(Math.PI * (0.25 + .7 * t)) + 4, false]],
     anal: [[182, 232, t => 20 * Math.sin(Math.PI * (0.2 + .75 * t)) + 3]], pelvic: [98, 128], pect: [84, 104],
-    mouth: "M12 97 Q28 112 50 104", marks: () => `<g fill="#f2e2c2" opacity=".45"><ellipse cx="112" cy="70" rx="9" ry="6"/><ellipse cx="150" cy="104" rx="11" ry="7"/><ellipse cx="186" cy="66" rx="8" ry="6"/><ellipse cx="206" cy="104" rx="7" ry="5"/><ellipse cx="96" cy="112" rx="7" ry="5"/><ellipse cx="232" cy="84" rx="6" ry="5"/><ellipse cx="140" cy="62" rx="5" ry="4"/></g><g stroke="#3b2a1c" stroke-width="2" opacity=".35" fill="none"><path d="M58 88 L80 98"/><path d="M60 98 L78 106"/></g>`
+    mouth: "M13 99 Q26 105 42 103", marks: (u) => `<g fill="#f2e2c2" opacity=".4" filter="url(#${u}bl)"><ellipse cx="112" cy="70" rx="9" ry="6"/><ellipse cx="150" cy="104" rx="11" ry="7"/><ellipse cx="186" cy="66" rx="8" ry="6"/><ellipse cx="206" cy="104" rx="7" ry="5"/><ellipse cx="96" cy="112" rx="7" ry="5"/><ellipse cx="232" cy="84" rx="6" ry="5"/><ellipse cx="140" cy="62" rx="5" ry="4"/></g><g stroke="#3b2a1c" stroke-width="2" opacity=".35" fill="none"><path d="M58 88 L80 98"/><path d="M60 98 L78 106"/></g>`
   }
 };
 
@@ -313,28 +313,38 @@ function roundFish(sp) {
   <defs>
     <linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S.top}"/><stop offset=".42" stop-color="${S.mid}"/><stop offset=".78" stop-color="${S.belly}"/><stop offset="1" stop-color="${S.mid}"/></linearGradient>
     <radialGradient id="${u}h" cx=".38" cy=".3" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    <linearGradient id="${u}t" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${S.fin}"/><stop offset="1" stop-color="${S.fin}" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="${u}t" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${S.fin}" stop-opacity=".95"/><stop offset="1" stop-color="${S.fin}" stop-opacity=".45"/></linearGradient>
     <pattern id="${u}s" width="9" height="7" patternUnits="userSpaceOnUse"><path d="M0 7 Q4.5 0 9 7" fill="none" stroke="#000" stroke-opacity=".11" stroke-width=".9"/><path d="M-4.5 3.5 Q0 -3.5 4.5 3.5 M4.5 3.5 Q9 -3.5 13.5 3.5" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".7"/></pattern>
     <clipPath id="${u}c"><path d="${body}"/></clipPath>
+    <filter id="${u}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .55 -.18"/></filter>
+    <filter id="${u}m" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035 .06" numOctaves="3" seed="8"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.4 .9"/></filter>
+    <filter id="${u}bl"><feGaussianBlur stdDeviation="3"/></filter><filter id="${u}sf"><feGaussianBlur stdDeviation=".35"/></filter>
+    <linearGradient id="${u}ir" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd6e6" stop-opacity="0"/><stop offset=".3" stop-color="#ffd6e6" stop-opacity=".35"/><stop offset=".6" stop-color="#cfe8ff" stop-opacity=".35"/><stop offset="1" stop-color="#cfe8ff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="${u}e" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#f4e3a8"/><stop offset=".55" stop-color="#b9a062"/><stop offset="1" stop-color="#5c4a24"/></radialGradient>
   </defs>
   <ellipse cx="160" cy="166" rx="120" ry="7" fill="#000" opacity=".08"/>
   ${fins.join("")}
-  <clipPath id="${u}tc"><path d="${tail}"/></clipPath><path d="${tail}" fill="url(#${u}t)"/><g clip-path="url(#${u}tc)">${raysFan(bx, cy, tailRays.map(p => [p[0] + 20, cy + (p[1] - cy) * 1.3]), "#000", .7)}</g><path d="${tail}" fill="none" stroke="#000" stroke-opacity=".15"/>
+  <clipPath id="${u}tc"><path d="${tail}"/></clipPath><path d="${tail}" fill="url(#${u}t)"/><g clip-path="url(#${u}tc)">${raysFan(bx, cy, Array.from({ length: 23 }, (_, i) => [bx + 90, cy + (-1 + 2 * i / 22) * 70]), "#1d262b", .5)}</g><path d="${tail}" fill="none" stroke="#000" stroke-opacity=".15"/>
   ${pelvic}
   <path d="${body}" fill="url(#${u}b)"/>
   <g clip-path="url(#${u}c)">
-    <rect x="70" y="0" width="220" height="180" fill="url(#${u}s)"/>
+    <rect x="60" y="0" width="230" height="180" fill="url(#${u}s)" opacity=".7"/>
+    <rect width="360" height="180" filter="url(#${u}m)" opacity=".10"/>
+    ${S.irid === false ? "" : `<rect y="${(P[3][1] + P[3][2]) / 2 - 10}" width="360" height="22" fill="url(#${u}ir)" filter="url(#${u}bl)"/>`}
+    <path d="${body}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="10" filter="url(#${u}bl)"/>
     ${S.marks ? S.marks(u) : ""}
     <path d="M${opx} ${lerpProf(P, opx)[0] + 6} C${opx + 12} ${ey + 4} ${opx + 10} ${ey + 30} ${opx - 4} ${lerpProf(P, opx)[1] - 6}" stroke="#000" stroke-opacity=".22" stroke-width="2.2" fill="none"/>
     <path d="M${opx - 6} ${lerpProf(P, opx)[0] + 10} C${opx + 4} ${ey + 6} ${opx + 2} ${ey + 26} ${opx - 10} ${lerpProf(P, opx)[1] - 10}" stroke="#fff" stroke-opacity=".25" stroke-width="1.2" fill="none"/>
     <path d="${body}" fill="url(#${u}h)"/>
+    <rect width="360" height="180" filter="url(#${u}n)" opacity=".5"/>
   </g>
   ${pect}
-  <path d="${mouth}" stroke="#000" stroke-opacity=".45" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <circle cx="${ex}" cy="${ey}" r="${er + 2}" fill="#000" opacity=".15"/>
-  <circle cx="${ex}" cy="${ey}" r="${er}" fill="#d9c27a"/><circle cx="${ex}" cy="${ey}" r="${er}" fill="none" stroke="#3a3420" stroke-opacity=".5"/>
-  <circle cx="${ex + .5}" cy="${ey}" r="${er * .62}" fill="#0c1418"/><circle cx="${ex + er * .3}" cy="${ey - er * .3}" r="${er * .22}" fill="#fff"/>
-  <path d="${body}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="1.2"/>
+  <path d="${mouth}" stroke="#1b1f22" stroke-opacity=".38" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  <circle cx="${ex}" cy="${ey}" r="${er * .82 + 1.6}" fill="#000" opacity=".12" filter="url(#${u}sf)"/>
+  <circle cx="${ex}" cy="${ey}" r="${er * .82}" fill="url(#${u}e)"/>
+  <circle cx="${ex + .4}" cy="${ey + .2}" r="${er * .48}" fill="#06090b"/>
+  <ellipse cx="${ex - er * .22}" cy="${ey - er * .3}" rx="${er * .2}" ry="${er * .13}" fill="#fff" opacity=".75"/>
+  <path d="${body}" fill="none" stroke="#000" stroke-opacity=".1" stroke-width=".8"/>
 </svg>`;
 }
 
@@ -352,12 +362,12 @@ function soleSvg() {
       const t = t0 + (t1 - t0) * i / 44, p = pt(t, side), q = pt(Math.min(1, t + .004), side);
       let dx = q[0] - p[0], dy = q[1] - p[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
       let nx = dy, ny = -dx; if (ny * side < 0) { nx = -nx; ny = -ny; }
-      const uu = (t - t0) / (t1 - t0), len = 2 + 14 * Math.pow(Math.sin(Math.PI * Math.min(.97, uu * .92 + .02)), .65);
+      const uu = (t - t0) / (t1 - t0), ramp = Math.min(1, uu / .14), len = (1 + 15 * Math.pow(Math.sin(Math.PI * Math.min(.97, uu * .93 + .01)), .55)) * ramp * ramp * (3 - 2 * ramp);
       ins.push([p[0] - nx * 3, p[1] - ny * 3]); out.push([p[0] + nx * len + dx * 2.5, p[1] + ny * len + dy * 2.5]);
     }
     return { ins, out };
   }
-  const D = fringe(-1, .07, .985), A = fringe(1, .16, .985);
+  const D = fringe(-1, .035, .985), A = fringe(1, .1, .985);
   const finPath = (F) => smoothPath(F.out) + " L" + F.ins[F.ins.length - 1].map(v => v.toFixed(1)).join(" ") + " " + smoothPath(F.ins.slice().reverse()).replace(/^M/, "L") + "Z";
   const rays = (F) => F.ins.map((p, k) => `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)} L${F.out[k][0].toFixed(1)} ${F.out[k][1].toFixed(1)}"/>`).join("");
   const tx = X1 - 8, tail = `M${tx} ${CY - 12} C${tx + 18} ${CY - 22} ${tx + 44} ${CY - 22} ${tx + 52} ${CY - 6} C${tx + 56} ${CY} ${tx + 56} ${CY + 4} ${tx + 52} ${CY + 10} C${tx + 44} ${CY + 26} ${tx + 18} ${CY + 26} ${tx} ${CY + 14}Z`;
@@ -376,20 +386,25 @@ function soleSvg() {
     <radialGradient id="${u}h" cx=".38" cy=".3" r=".45"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <linearGradient id="${u}f" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a6f50"/><stop offset="1" stop-color="#6f573e"/></linearGradient>
     <clipPath id="${u}c"><path d="${body}"/></clipPath><clipPath id="${u}tc"><path d="${tail}"/></clipPath>
+    <filter id="${u}mo" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".028 .04" numOctaves="4" seed="21"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .14  0 0 0 0 .08  0 0 0 -5 2.6"/></filter>
+    <filter id="${u}sp" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".3" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .17  0 0 0 0 .16  0 0 0 -26 9.6"/></filter>
+    <filter id="${u}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .45  0 0 0 0 .4  0 0 0 .6 -.2"/></filter>
+    <filter id="${u}bl"><feGaussianBlur stdDeviation="3.5"/></filter><filter id="${u}sf"><feGaussianBlur stdDeviation=".4"/></filter>
   </defs>
   <ellipse cx="160" cy="166" rx="128" ry="7" fill="#000" opacity=".08"/>
   <path d="${tail}" fill="url(#${u}f)"/><g clip-path="url(#${u}tc)" stroke="#3d2d1e" stroke-width=".8" opacity=".5">${tailR}</g>
   <path d="${tail}" fill="none" stroke="#2e2318" stroke-opacity=".35" stroke-width="1.4"/>
-  <path d="${finPath(D)}" fill="url(#${u}f)"/><g stroke="#3d2d1e" stroke-width=".75" opacity=".55">${rays(D)}</g>
-  <path d="${finPath(A)}" fill="url(#${u}f)"/><g stroke="#3d2d1e" stroke-width=".75" opacity=".55">${rays(A)}</g>
+  <path d="${finPath(D)}" fill="url(#${u}f)"/><g stroke="#3d2d1e" stroke-width=".45" opacity=".5">${rays(D)}</g>
+  <path d="${finPath(A)}" fill="url(#${u}f)"/><g stroke="#3d2d1e" stroke-width=".45" opacity=".5">${rays(A)}</g>
   <path d="${smoothPath(D.out)}" fill="none" stroke="#2e2318" stroke-opacity=".4" stroke-width="1.3"/>
   <path d="${smoothPath(A.out)}" fill="none" stroke="#2e2318" stroke-opacity=".4" stroke-width="1.3"/>
   <path d="${body}" fill="url(#${u}b)"/>
   <g clip-path="url(#${u}c)">
-    <g fill="#5a422b" opacity=".22">${blot.join("")}</g>
-    <g fill="#fff" opacity=".18">${dots.join("")}</g>
-    <g fill="#2f3b48" opacity=".5">${spots.join("")}</g>
-    <path d="${ll}" stroke="#2e2116" stroke-opacity=".5" stroke-width="1.3" fill="none"/>
+    <rect width="330" height="180" filter="url(#${u}mo)" opacity=".5"/><g fill="#efe0c4" opacity=".22" filter="url(#${u}bl)">${blot.slice(0, 8).join("")}</g>
+    <rect width="330" height="180" filter="url(#${u}sp)" opacity=".6"/>
+    <rect width="330" height="180" filter="url(#${u}n)" opacity=".45"/>
+    <path d="${body}" fill="none" stroke="#2a1d10" stroke-opacity=".45" stroke-width="12" filter="url(#${u}bl)"/>
+    <path d="${ll}" stroke="#2e2116" stroke-opacity=".35" stroke-width="1" fill="none"/>
     <path d="${ll}" stroke="#fff" stroke-opacity=".22" stroke-width=".7" fill="none" transform="translate(0 1.3)"/>
     <path d="M${X0 + 52} ${CY - 46} C${X0 + 66} ${CY - 14} ${X0 + 64} ${CY + 24} ${X0 + 50} ${CY + 48}" stroke="#000" stroke-opacity=".13" stroke-width="2.2" fill="none"/>
     <path d="${body}" fill="url(#${u}h)"/>
@@ -398,9 +413,9 @@ function soleSvg() {
   <path d="M${X0 + 70} ${CY + 14} C${X0 + 82} ${CY + 6} ${X0 + 96} ${CY + 8} ${X0 + 102} ${CY + 14} C${X0 + 94} ${CY + 22} ${X0 + 80} ${CY + 22} ${X0 + 70} ${CY + 17}Z" fill="#7b6146" stroke="#3d2d1e" stroke-opacity=".4" stroke-width=".8"/>
   <g stroke="#3d2d1e" stroke-width=".6" opacity=".55"><path d="M${X0 + 71} ${CY + 15} L${X0 + 100} ${CY + 13}"/><path d="M${X0 + 71} ${CY + 15} L${X0 + 98} ${CY + 17}"/><path d="M${X0 + 71} ${CY + 15} L${X0 + 96} ${CY + 10}"/></g>
   <circle cx="${X0 + 96}" cy="${CY + 14}" r="3" fill="#120c07" opacity=".8"/>
-  <path d="M${X0 + 3} ${CY + 6} C${X0 + 8} ${CY + 15} ${X0 + 17} ${CY + 17} ${X0 + 23} ${CY + 12}" stroke="#2e2318" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>
-  <g transform="translate(${X0 + 26} ${CY - 24})"><circle r="6.6" fill="#2a1e14" opacity=".28"/><circle r="5.6" fill="#cbb487"/><circle cx=".5" r="3.5" fill="#0d0a07"/><circle cx="1.6" cy="-1.3" r="1.2" fill="#fff"/></g>
-  <g transform="translate(${X0 + 37} ${CY - 11})"><circle r="6" fill="#2a1e14" opacity=".28"/><circle r="5" fill="#cbb487"/><circle cx=".5" r="3.1" fill="#0d0a07"/><circle cx="1.5" cy="-1.2" r="1.1" fill="#fff"/></g>
+  <path d="M${X0 + 2} ${CY + 4} C${X0 + 5} ${CY + 11} ${X0 + 11} ${CY + 14} ${X0 + 17} ${CY + 12}" stroke="#2e2318" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".45"/>
+  <g transform="translate(${X0 + 27} ${CY - 22})"><ellipse rx="5.2" ry="4.6" fill="#1a1209" opacity=".35" filter="url(#${u}sf)"/><ellipse rx="4.2" ry="3.7" fill="#a8925f"/><ellipse cx=".3" rx="2.5" ry="2.3" fill="#07050a"/><ellipse cx="-1" cy="-1.3" rx=".9" ry=".55" fill="#fff" opacity=".7"/></g>
+  <g transform="translate(${X0 + 37} ${CY - 10})"><ellipse rx="4.8" ry="4.3" fill="#1a1209" opacity=".35" filter="url(#${u}sf)"/><ellipse rx="3.9" ry="3.4" fill="#a8925f"/><ellipse cx=".3" rx="2.3" ry="2.1" fill="#07050a"/><ellipse cx="-.9" cy="-1.2" rx=".8" ry=".5" fill="#fff" opacity=".7"/></g>
 </svg>`;
 }
 function fishSvg(shape, sp) {
