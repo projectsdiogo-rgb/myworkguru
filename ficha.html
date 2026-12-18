@@ -366,28 +366,31 @@ function lerpProf(prof, x) { // prof: [[x, top, bot]...]
 function finAlong(prof, x0, x1, side, h, col, rays, spiny) {
   const pts = [], tips = [];
   const N = 24;
-  for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N, [yt, yb] = lerpProf(prof, x), y = side < 0 ? yt + 9 : yb - 9; pts.push([x, y]); tips.push([x + 4 * (i / N), (side < 0 ? yt : yb) + side * h(i / N)]); }
+  for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N, [yt, yb] = lerpProf(prof, x), y = side < 0 ? yt + 9 : yb - 9; pts.push([x, y]); tips.push([x + 4 * (i / N) + h(i / N) * (spiny ? .38 : .3), (side < 0 ? yt : yb) + side * h(i / N)]); }
   const outline = [...pts, ...tips.slice().reverse()];
   let d = `M${pts[0][0]} ${pts[0][1]}`;
   // borda exterior ondulada (espinhos) ou suave
   const tipPath = spiny ? tips.map((p, i) => (i % 2 ? `L${p[0].toFixed(1)} ${(p[1] - side * 3).toFixed(1)}` : `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`)).join(" ") : smoothPath(tips).replace(/^M/, "L");
   d += " " + tipPath + ` L${pts[N][0]} ${pts[N][1]} Z`;
   let r = "";
-  const R = rays || 12;
+  const R = rays || 12; const tipc = arguments[8] || null;
   for (let i = 0; i <= R; i++) { const k = Math.round(i * N / R), p = pts[k], q = tips[k]; r += `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)} L${q[0].toFixed(1)} ${q[1].toFixed(1)}"/>`; }
-  return `<path d="${d}" fill="${col}" fill-opacity=".55"/><g stroke="#1d262b" stroke-opacity="${spiny ? .45 : .28}" stroke-width="${spiny ? 1.1 : .6}">${r}</g><path d="${d}" fill="none" stroke="${col}" stroke-opacity=".5" stroke-width=".6"/>`;
+  const tipsDots = spiny && tipc ? `<g fill="${tipc}">${Array.from({ length: R + 1 }, (_, i) => { const k = Math.round(i * N / R), q = tips[k]; return `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r=".9"/>`; }).join("")}</g>` : "";
+  return `<path d="${d}" fill="${col}" fill-opacity="${spiny ? .5 : .6}"/><g stroke="${spiny ? "#3a3f3a" : "#1d262b"}" stroke-opacity="${spiny ? .7 : .3}" stroke-width="${spiny ? 1.3 : .55}" stroke-linecap="round">${r}</g>${tipsDots}`;
 }
 function raysFan(cx, cy, pts, col, w) { return `<g stroke="${col}" stroke-width="${w || 1}" stroke-opacity=".55">${pts.map(p => `<path d="M${cx} ${cy} L${p[0]} ${p[1]}"/>`).join("")}</g>`; }
 
 const FISH_SPECS = {
   sparus: { // dourada
-    prof: [[20, 96, 98], [28, 80, 108], [44, 60, 120], [70, 42, 130], [105, 31, 136], [150, 30, 137], [195, 38, 131], [232, 58, 117], [258, 76, 105], [270, 82, 101]],
-    top: "#5d7383", mid: "#aebdc6", belly: "#f1f4f4", fin: "#7f8f98", eye: [54, 78, 8.5], tail: "fork",
-    dorsal: [[90, 186, t => 10 + 20 * Math.sin(Math.PI * Math.min(1, t * 1.1)), true], [186, 236, t => 18 * Math.sin(Math.PI * (0.15 + .85 * t)) + 2, false]],
-    anal: [[178, 236, t => 16 * Math.sin(Math.PI * (0.1 + .9 * t)) + 2]], pelvic: [104, 132], pect: [88, 100],
-    marks: (u) => `<path d="M34 74 Q48 63 66 66" stroke="#d9a72c" stroke-width="3.6" fill="none" stroke-linecap="round" opacity=".85" filter="url(#${u}sf)"/>
-      <ellipse cx="82" cy="72" rx="6" ry="4" fill="#26323a" opacity=".55"/>
-      <g stroke="#5f7482" stroke-width="2.2" opacity=".18" filter="url(#${u}sf)">${[62, 76, 90, 104].map(y => `<path d="M92 ${y} C150 ${y - 1} 205 ${y * .8 + 18} 258 ${y * .3 + 66}"/>`).join("")}</g>`
+    prof: [[18, 98, 100], [24, 84, 108], [38, 64, 120], [62, 44, 131], [98, 32, 137], [145, 30, 138], [192, 38, 132], [230, 58, 118], [256, 76, 106], [270, 83, 101]],
+    top: "#4c6272", mid: "#b3c0c8", belly: "#f3f5f4", fin: "#a9b2b4", sc: "#3a4a55", scale: 5, eye: [52, 78, 9], tail: "fork", spines: 11,
+    dorsal: [[92, 188, t => 12 + 22 * Math.sin(Math.PI * Math.min(1, t * 1.05 + .05)), true], [188, 238, t => 18 * Math.sin(Math.PI * (0.12 + .85 * t)) + 3, false]],
+    anal: [[180, 238, t => 17 * Math.sin(Math.PI * (0.1 + .9 * t)) + 3]], pelvic: [104, 132], pect: [86, 104],
+    mouth: "M18 99 L36 101",
+    marks: (u) => `<path d="M32 70 Q46 61 64 64" stroke="#d4a537" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8" filter="url(#${u}sf)"/>
+      <path d="M74 62 C84 60 92 66 92 76 C88 84 80 84 76 78 Z" fill="#1d2328" opacity=".75" filter="url(#${u}sf)"/>
+      <g stroke="#c9a85a" stroke-width="1" opacity=".35" fill="none">${[64, 76, 88, 100, 112].map(y => `<path d="M96 ${y} C150 ${y - 1} 205 ${y * .82 + 15} 262 ${y * .3 + 66}"/>`).join("")}</g>
+      <path d="M20 102 C30 105 40 107 50 108" stroke="#6d7880" stroke-width="2.6" fill="none" opacity=".35" stroke-linecap="round"/>`
   },
   dicentrarchus: { // robalo
     prof: [[16, 94, 96], [26, 80, 104], [46, 64, 114], [76, 52, 122], [120, 47, 125], [170, 48, 124], [215, 56, 118], [250, 72, 108], [270, 81, 102]],
@@ -411,14 +414,30 @@ const FISH_SPECS = {
     marks: () => `<g fill="#1f262b" opacity=".38">${[[104, 34, 136], [136, 32, 138], [168, 34, 136], [200, 44, 128]].map(([x, a, b]) => `<path d="M${x - 5} ${a} C${x - 9} ${(a + b) / 2} ${x - 7} ${b - 6} ${x - 3} ${b} L${x + 5} ${b} C${x + 2} ${b - 8} ${x} ${(a + b) / 2} ${x + 5} ${a}Z"/>`).join("")}</g><path d="M246 70 L262 78 L262 106 L246 112Z" fill="#11171b" opacity=".85"/>`
   },
   epinephelus: { // mero
-    prof: [[12, 92, 102], [24, 72, 114], [48, 52, 128], [84, 40, 136], [130, 38, 138], [180, 42, 134], [222, 56, 122], [252, 72, 110], [266, 78, 106]],
-    top: "#4f3826", mid: "#85664a", belly: "#c9ad88", fin: "#5e4530", eye: [50, 74, 7.5], tail: "round", irid: false,
-    dorsal: [[84, 170, t => 14 + 4 * Math.sin(Math.PI * t), true], [170, 236, t => 20 * Math.sin(Math.PI * (0.25 + .7 * t)) + 4, false]],
-    anal: [[182, 232, t => 20 * Math.sin(Math.PI * (0.2 + .75 * t)) + 3]], pelvic: [98, 128], pect: [84, 104],
-    mouth: "M13 99 L38 101", marks: (u) => `<g fill="#f2e2c2" opacity=".4" filter="url(#${u}bl)"><ellipse cx="112" cy="70" rx="9" ry="6"/><ellipse cx="150" cy="104" rx="11" ry="7"/><ellipse cx="186" cy="66" rx="8" ry="6"/><ellipse cx="206" cy="104" rx="7" ry="5"/><ellipse cx="96" cy="112" rx="7" ry="5"/><ellipse cx="232" cy="84" rx="6" ry="5"/><ellipse cx="140" cy="62" rx="5" ry="4"/></g>`
+    prof: [[10, 96, 104], [20, 76, 116], [44, 54, 128], [82, 42, 136], [128, 40, 138], [178, 44, 134], [220, 58, 122], [250, 72, 110], [266, 78, 106]],
+    top: "#5a4430", mid: "#8d7255", belly: "#d4bd98", fin: "#4d3a29", sc: "#2e2216", scale: 4.6, eye: [46, 74, 7.5], tail: "round", irid: false, spines: 11, spineTip: "#d6b23a",
+    dorsal: [[82, 172, t => 15 + 3 * Math.sin(Math.PI * t), true], [172, 238, t => 22 * Math.sin(Math.PI * (0.25 + .7 * t)) + 4, false]],
+    anal: [[184, 234, t => 21 * Math.sin(Math.PI * (0.2 + .75 * t)) + 3]], pelvic: [96, 126], pect: [84, 104],
+    mouth: "M10 100 L42 103",
+    marks: (u) => `<g fill="#efe3c8" opacity=".55" filter="url(#${u}sf)">${(() => { let o = "", sd = 3; const r = () => (sd = (sd * 9301 + 49297) % 233280) / 233280; for (let i = 0; i < 46; i++) { const x = 70 + r() * 190, y = 46 + r() * 86; o += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(2 + r() * 5).toFixed(1)}" ry="${(1.5 + r() * 3).toFixed(1)}" transform="rotate(${(r() * 80 - 40).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; } return o; })()}</g>
+      <path d="M12 104 C26 108 40 111 56 114" stroke="#3b2a1c" stroke-width="2.2" fill="none" opacity=".45" stroke-linecap="round"/>
+      <path d="M58 64 C68 76 70 96 62 112" stroke="#2e2216" stroke-width="1.6" fill="none" opacity=".4" stroke-dasharray="1.5 2"/>`
   }
 };
 
+function scaleField(P, x0, x1, step, col, hi) {
+  let d = "", h = "";
+  const rs = step * .82;
+  for (let y = 20, r = 0; y < 170; y += rs, r++) {
+    for (let x = x0 + (r % 2 ? step / 2 : 0); x < x1; x += step) {
+      const [yt, yb] = lerpProf(P, x); if (y < yt + 3 || y > yb - 3) continue;
+      const a = step * .5, b = step * .62;
+      d += `M${x.toFixed(1)} ${(y - b).toFixed(1)}Q${(x + a * 1.25).toFixed(1)} ${y.toFixed(1)} ${x.toFixed(1)} ${(y + b).toFixed(1)}`;
+      h += `M${(x - .8).toFixed(1)} ${(y - b * .7).toFixed(1)}Q${(x + a * .7).toFixed(1)} ${(y - b * .2).toFixed(1)} ${(x + a * .55).toFixed(1)} ${(y + b * .15).toFixed(1)}`;
+    }
+  }
+  return `<path d="${d}" fill="none" stroke="${col}" stroke-width=".7" stroke-opacity=".38"/><path d="${h}" fill="none" stroke="${hi}" stroke-width=".55" stroke-opacity=".35"/>`;
+}
 function roundFish(sp) {
   const S = FISH_SPECS[sp] || FISH_SPECS.sparus, u = "f" + (++FISH_N), P = S.prof;
   const outline = [...P.map(p => [p[0], p[1]]), ...P.slice().reverse().map(p => [p[0], p[2]])];
@@ -430,7 +449,7 @@ function roundFish(sp) {
   else tail = `M${bx} ${by1} C${bx + 28} ${by1 - 18} ${bx + 50} ${cy - 30} ${bx + 62} ${cy - 6} L${bx + 62} ${cy + 6} C${bx + 50} ${cy + 30} ${bx + 28} ${by2 + 18} ${bx} ${by2}Z`;
   const tailRays = Array.from({ length: 13 }, (_, i) => { const a = -1 + 2 * i / 12; return [bx + (S.tail === "fork" ? 60 - 16 * (1 - Math.abs(a)) : 60), cy + a * (S.tail === "fork" ? 48 : 30)]; });
   const fins = [];
-  S.dorsal.forEach(([a, b, h, sp2]) => fins.push(finAlong(P, a, b, -1, h, S.fin, sp2 ? 9 : 12, sp2)));
+  S.dorsal.forEach(([a, b, h, sp2]) => fins.push(finAlong(P, a, b, -1, h, S.fin, sp2 ? (S.spines || 9) : 12, sp2, S.spineTip)));
   S.anal.forEach(([a, b, h]) => fins.push(finAlong(P, a, b, 1, h, S.fin, 10, false)));
   const [ex, ey, er] = S.eye, [pv0, pv1] = S.pelvic, [px, py] = S.pect;
   const pvy = lerpProf(P, pv0)[1];
@@ -439,7 +458,7 @@ function roundFish(sp) {
   const pect = `<clipPath id="${u}pc"><path d="${pp}"/></clipPath><path d="${pp}" fill="${S.fin}" fill-opacity=".75"/><path d="${pp}" fill="none" stroke="#000" stroke-opacity=".15" stroke-width=".8"/><g clip-path="url(#${u}pc)">` + raysFan(px, py + 4, [[px + 60, py + 2], [px + 56, py - 4], [px + 48, py - 8], [px + 56, py + 8], [px + 44, py + 11]], "#000", .6) + "</g>";
   const mouth = S.mouth || `M${P[0][0]} ${P[0][2] - 1} L${P[0][0] + 14} ${P[0][2] + 2}`;
   const opx = S.eye[0] + 28;
-  return `<svg viewBox="0 0 360 180" aria-hidden="true">
+  return `<svg viewBox="0 -22 360 202" aria-hidden="true">
   <defs>
     <linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S.top}"/><stop offset=".42" stop-color="${S.mid}"/><stop offset=".78" stop-color="${S.belly}"/><stop offset="1" stop-color="${S.mid}"/></linearGradient>
     <radialGradient id="${u}h" cx=".38" cy=".3" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
@@ -454,11 +473,11 @@ function roundFish(sp) {
   </defs>
   <ellipse cx="160" cy="166" rx="120" ry="7" fill="#000" opacity=".08"/>
   ${fins.join("")}
-  <clipPath id="${u}tc"><path d="${tail}"/></clipPath><path d="${tail}" fill="url(#${u}t)"/><g clip-path="url(#${u}tc)">${raysFan(bx, cy, Array.from({ length: 23 }, (_, i) => [bx + 90, cy + (-1 + 2 * i / 22) * 70]), "#1d262b", .5)}</g><path d="${tail}" fill="none" stroke="#000" stroke-opacity=".15"/>
+  <clipPath id="${u}tc"><path d="${tail}"/></clipPath><path d="${tail}" fill="url(#${u}t)"/><g clip-path="url(#${u}tc)">${raysFan(bx, cy, Array.from({ length: 23 }, (_, i) => [bx + 90, cy + (-1 + 2 * i / 22) * 70]), "#1d262b", .5)}</g><path d="${tail}" fill="none" stroke="${S.tail === "round" ? "#f4efe4" : "#000"}" stroke-opacity="${S.tail === "round" ? .8 : .15}" stroke-width="${S.tail === "round" ? 1.6 : 1}"/>
   ${pelvic}
   <path d="${body}" fill="url(#${u}b)"/>
   <g clip-path="url(#${u}c)">
-    <rect x="60" y="0" width="230" height="180" fill="url(#${u}s)" opacity=".7"/>
+    ${scaleField(P, S.eye[0] + 34, P[P.length - 1][0] - 2, S.scale || 5.2, S.sc || "#2c3a44", "#ffffff")}
     <rect width="360" height="180" filter="url(#${u}m)" opacity=".10"/>
     ${S.irid === false ? "" : `<rect y="${(P[3][1] + P[3][2]) / 2 - 10}" width="360" height="22" fill="url(#${u}ir)" filter="url(#${u}bl)"/>`}
     <path d="${body}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="10" filter="url(#${u}bl)"/>
