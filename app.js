@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261217124258";
+var APP_VERSION="20261218091851";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1834,6 +1834,7 @@ function scanPrompt(){
    "Tanques possíveis (usa exatamente estes nomes): "+T+". Escritas como 'PP 1', 'pp1' ou 'T1'/'Text 1' devem ser normalizadas para estes nomes.\n"+
    "Alimentos possíveis (usa exatamente estes nomes quando corresponderem): "+F+".\n"+
    "A folha pode ser de um só dia (uma linha por tanque) ou de um só tanque ao longo do mês (uma linha por dia, com o tanque e o mês no cabeçalho). Neste segundo caso devolve uma linha por dia preenchido, com o tanque do cabeçalho e o campo \"data\" dessa linha (AAAA-MM-DD, usando o mês e o ano do cabeçalho); ignora dias sem valores e colunas calculadas.\n"+
+   "Na coluna da alimentação pode aparecer escrito um número de 'bolas' (ex.: '2 bolas', '4 bol.', '3B'): é a ração "+bolaFood()+" (semi-húmida). Nesse caso devolve {\"nome\":\""+bolaFood()+"\",\"bolas\":N} em vez de gramas — a app converte (1 bola = 12,5 g).\n"+
    "Regras: lê apenas o que está escrito; não inventes valores; vírgula decimal = ponto; se um número estiver ilegível ou ambíguo, devolve o teu melhor palpite e põe o nome do campo em \"duvida\". Se a folha tiver data, devolve-a em AAAA-MM-DD.\n"+
    "Responde só com JSON neste formato:\n"+
    "{\"data\":\"AAAA-MM-DD ou null\",\"linhas\":[{\"tanque\":\"R1\",\"data\":\"AAAA-MM-DD (só se cada linha for um dia)\",\"o2\":5.7,\"sat\":75.5,\"temp\":18.9,\"alimento\":[{\"nome\":\"7mmSH Sparos\",\"g\":800}],\"duvida\":[\"o2\"]}]}";
@@ -1886,6 +1887,9 @@ function normTank(s){
   var m=x.match(/^(TEXT|TEX|TE|T)(\d+)$/);if(m&&BYID["Text"+m[2]])return "Text"+m[2];
   return null;
 }
+/* "Bolas" = ração 22 semi-húmida da Sparos; cada bola pesa 12,5 g */
+var BOLA_G=12.5;
+function bolaFood(){var L=foodsList();return L.filter(function(f){return /^22/.test(f.replace(/\s+/g,""))})[0]||"22mm Sparus"}
 function normFood(s){var L=foodsList(),x=String(s||"").toLowerCase().replace(/\s+/g,"");return L.filter(function(f){return f.toLowerCase().replace(/\s+/g,"")===x})[0]||L.filter(function(f){var y=f.toLowerCase().replace(/\s+/g,"");return y.indexOf(x)>=0||x.indexOf(y)>=0})[0]||String(s||"").trim()}
 function numOr(v){if(v==null||v==="")return null;var n=parseFloat(String(v).replace(",","."));return isFinite(n)?Math.round(n*100)/100:null}
 
@@ -1917,7 +1921,7 @@ function showScanReview(j,url){
   (j.linhas||j.rows||[]).forEach(function(l){var id=normTank(l.tanque||l.tank);if(!id){unknown.push(l.tanque||l.tank);return}
     var key=(isD(l.data)?l.data:"")+"|"+id,r=rows[key]||{id:id,d:isD(l.data)?l.data:"",o2:null,sat:null,temp:null,al:{},dv:{}};
     ["o2","sat","temp"].forEach(function(k){var v=numOr(l[k]);if(v!=null)r[k]=v});
-    (l.alimento||l.food||[]).forEach(function(a){var g=numOr(a.g),n=normFood(a.nome||a.name);if(n&&g)r.al[n]=(r.al[n]||0)+g});
+    (l.alimento||l.food||[]).forEach(function(a){var nb=numOr(a.bolas),g=nb!=null?Math.round(nb*BOLA_G*10)/10:numOr(a.g),n=nb!=null?bolaFood():normFood(a.nome||a.name);if(nb!=null&&g){r.bolas=r.bolas||{};r.bolas[n]=(r.bolas[n]||0)+nb}if(n&&g)r.al[n]=(r.al[n]||0)+g});
     (l.duvida||l.doubt||[]).forEach(function(k){r.dv[k]=1});rows[key]=r});
   var ids=Object.keys(rows).sort(function(a,b){var x=rows[a],y=rows[b];return (x.d<y.d?-1:x.d>y.d?1:0)||byGroup(BYID[x.id],BYID[y.id])});
   var multi=ids.some(function(k){return rows[k].d});
@@ -1927,11 +1931,11 @@ function showScanReview(j,url){
   var body='<details class="sc-photo"><summary>Ver fotografia lida</summary><img src="'+url+'" alt=""></details>'+
     (multi?'<div class="ewarn">Folha com vários dias: cada linha vai para o seu dia.</div>':'')+(!multi&&sheetDate&&sheetDate!==day?'<div class="ewarn">A folha parece ser de <b>'+longDay(sheetDate)+'</b>. <label class="check" style="margin-top:6px"><input type="checkbox" id="sc-usedate" checked> Guardar nesse dia (e não em '+longDay(day)+')</label></div>':'')+
     '<p class="hint">Confira os valores lidos. Os que a leitura achou duvidosos estão a amarelo. Corrija o que for preciso e toque em <b>Passar para a app</b>.</p>'+
-    '<div class="sc-head"><span>Tanque</span><span>O₂</span><span>Sat. %</span><span>Temp.</span><span>Alimento (g)</span></div>'+
+    '<div class="sc-head"><span>Tanque</span><span>O₂</span><span>Sat. %</span><span>Temp.</span><span>Alimento (g)</span></div>'+'<p class="hint" style="margin:2px 0 6px">"Bolas" = '+esc(bolaFood())+' · 1 bola = 12,5 g (já convertido).</p>'+
     ids.map(function(key){var r=rows[key],id=r.id,fk=Object.keys(r.al);
       function inp(k,val){return '<input class="oxy-in'+(r.dv[k]?' doubt':'')+'" data-k="'+k+'" inputmode="decimal" value="'+v(val)+'">'}
       return '<div class="sc-row" data-ot="'+id+'" data-day="'+r.d+'"><b>'+esc(BYID[id].label)+(r.d?'<small class="sc-d">'+r.d.slice(8,10)+'/'+r.d.slice(5,7)+'</small>':'')+'</b>'+inp("o2",r.o2)+inp("sat",r.sat)+inp("temp",r.temp)+
-        '<div class="sc-al">'+(fk.length?fk.map(function(f){return '<div class="sc-ali"><span title="'+esc(f)+'">'+esc(f)+'</span><input class="oxy-in'+(r.dv.alimento||r.dv.g?' doubt':'')+'" data-f="'+esc(f)+'" inputmode="numeric" value="'+v(r.al[f])+'"></div>'}).join(""):'<span class="muted">—</span>')+'</div></div>'}).join("")+
+        '<div class="sc-al">'+(fk.length?fk.map(function(f){return '<div class="sc-ali"><span title="'+esc(f)+'">'+esc(f)+(r.bolas&&r.bolas[f]?' <em class="sc-bolas">'+String(r.bolas[f]).replace(".",",")+(r.bolas[f]===1?' bola':' bolas')+'</em>':'')+'</span><input class="oxy-in'+(r.dv.alimento||r.dv.g?' doubt':'')+'" data-f="'+esc(f)+'" inputmode="numeric" value="'+v(r.al[f])+'"></div>'}).join(""):'<span class="muted">—</span>')+'</div></div>'}).join("")+
     (unknown.length?'<p class="hint" style="color:var(--maint)">Não reconheci estes tanques: '+esc(unknown.join(", "))+'. Não serão gravados.</p>':'')+
     '<div class="row esave"><button class="btn" id="sc-ok" style="flex:1">Passar para a app</button><button class="btn ghost" id="sc-again">Outra fotografia</button></div>';
   openSheet("Valores lidos da folha",ids.length+(ids.length===1?" linha lida":" linhas lidas"),body,function(m){
@@ -1941,7 +1945,7 @@ function showScanReview(j,url){
       m.querySelectorAll(".sc-row").forEach(function(row){var id=row.dataset.ot,dk=row.dataset.day||day2,upd=U[dk]||(U[dk]={d:dk,_mod:t,r:{},al:{}}),rec={},any=false;
         row.querySelectorAll("[data-k]").forEach(function(el){var x=readNum(el);rec[el.dataset.k]=x;if(x!=null)any=true});
         if(any){upd.r[id]={o2:rec.o2,sat:rec.sat,temp:rec.temp,sp:peek(id).species||"",t:t,by:by+" (folha)"};nO++}
-        var items={},anyA=false;row.querySelectorAll("[data-f]").forEach(function(el){var g=readNum(el);if(g!=null&&g>0){items[el.dataset.f]=Math.round(g);anyA=true}});
+        var items={},anyA=false;row.querySelectorAll("[data-f]").forEach(function(el){var g=readNum(el);if(g!=null&&g>0){items[el.dataset.f]=Math.round(g*10)/10;anyA=true}});
         if(anyA){upd.al[id]={items:items,t:t,by:by+" (folha)"};nA++;Object.keys(items).forEach(function(f){setLastFood(id,f)})}
       });
       if(!nO&&!nA){toast("Não há valores para gravar");return}
