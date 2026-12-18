@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261218134818";
+var APP_VERSION="20261218135136";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -158,7 +158,7 @@ function startData(){
     unsubs.push(FB.onSnapshot(FB.collection(FB.db,c),function(snap){
       var changed=handleSnap(c,snap);
       loaded[c]=1;
-      if(!dataReady&&COLLS.every(function(x){return loaded[x]})){dataReady=true;render();checkSeed()}
+      if(!dataReady&&COLLS.every(function(x){return loaded[x]})){dataReady=true;render();checkSeed();ensureDToday();fichaCatchUp()}
       else if(changed)scheduleRender();
     },snapErr));
   });
@@ -1527,7 +1527,10 @@ function openFicha(id){
     '<div class="field"><label class="lbl" for="fi-lote">Lote</label><input id="fi-lote" maxlength="40" value="'+v(f.lote)+'"></div>'+
     '<div class="field full"><label class="lbl" for="fi-orig">Origem</label><input id="fi-orig" maxlength="60" placeholder="Ex.: maternidade, fornecedor…" value="'+v(f.origin)+'"></div>'+
    '</div>'+
-   '<div class="fsec">Condições do tanque</div><div class="formgrid">'+
+   '<div class="fsec">Condições do tanque</div>'+(function(){var lv=f.live||{},p=[];function dd(k){return k===todayKey()?"hoje":k===dayShift(todayKey(),-1)?"ontem":k.slice(8,10)+"/"+k.slice(5,7)}
+      if(lv.temp!=null)p.push(fmtNum(lv.temp)+" °C ("+dd(lv.tempD)+")");if(lv.o2!=null)p.push(fmtNum(lv.o2)+" mg/L O₂ ("+dd(lv.o2D)+")");
+      if(lv.feed){var g=0;Object.keys(lv.feed).forEach(function(x){g+=lv.feed[x]});p.push(fmtNum(g)+" g de alimento ("+dd(lv.feedD)+")")}
+      return '<p class="hint" style="margin:0 0 8px">'+(p.length?'<b>Dos registos diários (é isto que aparece na ficha):</b> '+p.join(" · ")+'. Os campos abaixo só são usados se não houver registo diário.':'A temperatura, o oxigénio e a refeição vêm sozinhos dos <b>registos diários</b>; os campos abaixo só são usados enquanto não houver registos.')+'</p>'})()+'<div class="formgrid">'+
     '<div class="field"><label class="lbl" for="fi-temp">Temperatura (°C)</label><input id="fi-temp" type="number" inputmode="decimal" step="0.1" value="'+(f.temp!=null?f.temp:"")+'"></div>'+
     '<div class="field"><label class="lbl" for="fi-sal">Salinidade (‰)</label><input id="fi-sal" type="number" inputmode="decimal" step="0.1" value="'+(f.sal!=null?f.sal:"")+'"></div>'+
     '<div class="field"><label class="lbl" for="fi-o2">Oxigénio (mg/L)</label><input id="fi-o2" type="number" inputmode="decimal" step="0.1" value="'+(f.o2!=null?f.o2:"")+'"></div>'+
@@ -1561,7 +1564,7 @@ function openFicha(id){
       f.temp=nt;f.sal=ns;f.o2=no;
     }
     function save(msg){
-      read();var cur=fichaOf(id);if(cur&&cur.cover)f.cover=cur.cover;
+      read();var cur=fichaOf(id);if(cur&&cur.cover)f.cover=cur.cover;if(cur&&cur.live)f.live=cur.live;
       f.updatedAt=Date.now();f.by=me?me.name:"";fichas()[id]=clean(f);
       var td=tankData(id);if(f.species&&td.species!==f.species){td.species=f.species;td.updatedAt=Date.now()}
       logTo(td,msg);persist(t.label+": "+msg.toLowerCase());
@@ -1616,10 +1619,14 @@ function setLastFood(id,f){var m=lsGet(LASTFOOD_KEY)||{};m[id]=f;lsSet(LASTFOOD_
 function ensureDToday(){
   var k=todayKey();if(dTodayOn&&dTodayKey===k||!FB.db)return;
   dTodayOn=true;dTodayKey=k;
-  unsubs.push(FB.onSnapshot(FB.doc(FB.db,"diario/"+k),function(s){if(dTodayKey!==k)return;dToday=s.exists()?s.data():null;updateDBtn();if(dToday&&!readOnly)setTimeout(function(){try{fichaLive(k,dToday.r,dToday.al)}catch(e){}},1500)},function(){}));
-  /* fichas: recupera também os últimos dias (uma vez por sessão), para tanques sem registo hoje */
-  if(!readOnly)setTimeout(function(){[3,2,1].reduce(function(p,n){return p.then(function(){var dk=dayShift(k,-n);return FB.getDoc(FB.doc(FB.db,"diario/"+dk)).then(function(s){if(s.exists()){var d=s.data();fichaLive(dk,d.r,d.al)}}).catch(function(){})})},Promise.resolve())},2500);
+  unsubs.push(FB.onSnapshot(FB.doc(FB.db,"diario/"+k),function(s){if(dTodayKey!==k)return;dToday=s.exists()?s.data():null;updateDBtn();if(dToday){DCACHE[k]=dToday;fichaCatchUp()}},function(){}));
+  /* fichas: recupera também os últimos 3 dias (uma vez por sessão), para tanques sem registo hoje */
+  [3,2,1].forEach(function(n){var dk=dayShift(k,-n);FB.getDoc(FB.doc(FB.db,"diario/"+dk)).then(function(s){if(s.exists()){DCACHE[dk]=s.data();fichaCatchUp()}}).catch(function(){})});
 }
+var DCACHE={},fcuT=null;
+/* Passa os registos diários em memória para as fichas — só quando os dados (fichas) e o papel do utilizador já estão carregados */
+function fichaCatchUp(){clearTimeout(fcuT);fcuT=setTimeout(function(){if(!dataReady||readOnly||!me){fcuT=setTimeout(fichaCatchUp,2000);return}
+  Object.keys(DCACHE).sort().forEach(function(dk){var d=DCACHE[dk];try{fichaLive(dk,d.r,d.al)}catch(e){}})},400)}
 var DIARY_ICON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16M8 14h3M8 17.5h6"/></svg>';
 function dBtnHtml(){var tot=dTanks().length,o=dCount(dToday,"oxy"),a=dCount(dToday,"al"),done=tot&&o>=tot&&a>=tot,left=Math.max(0,tot-o)+Math.max(0,tot-a);
   return '<button class="dhandle'+(done?' done':'')+'" id="d-open" title="Registos diários — Oxigénio '+o+'/'+tot+' · Alimentação '+a+'/'+tot+'" aria-label="Abrir registos diários">'+DIARY_ICON+
