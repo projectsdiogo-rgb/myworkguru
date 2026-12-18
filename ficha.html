@@ -112,7 +112,7 @@ td{padding:8px 0;border-top:1px solid rgba(255,255,255,.12)}.r{text-align:right}
 .mt p{margin:8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.35}.mt p b{color:var(--ink);font-weight:700}
 .mrow{display:flex;align-items:center;gap:14px}.mrow p{margin:0}
 .gauge{margin-top:12px}
-.gtrack{position:relative;height:6px;border-radius:99px;background:var(--line)}
+.gtrack{position:relative;height:6px;border-radius:99px;background:var(--line)}.gauge.t .gtrack{background:linear-gradient(90deg,#4f8fe0,#11a3ad 40%,#ffb347 75%,#ff7a59)}.gauge.o .gtrack{background:linear-gradient(90deg,#c9d6d8,#11a3ad)}
 .gok{position:absolute;top:0;bottom:0;border-radius:99px;background:#38c172;opacity:.55}
 .gauge.t .gok{background:#11a3ad}
 .gtrack i{position:absolute;top:50%;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid var(--sea);transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.3)}
@@ -510,7 +510,7 @@ function mealHtml(lv) {
 
 function gauge(v, lo, hi, okLo, okHi, cls) {
   const P = (x) => Math.max(0, Math.min(100, (x - lo) / (hi - lo) * 100));
-  return `<div class="gauge ${cls}"><div class="gtrack"><div class="gok" style="left:${P(okLo)}%;width:${P(okHi) - P(okLo)}%"></div><i style="left:${P(v)}%"></i></div><div class="gl"><span>${num(lo)}</span><span style="left:${P(okLo)}%">${num(okLo)}</span>${okHi < hi ? `<span style="left:${P(okHi)}%">${num(okHi)}</span>` : ""}<span class="r">${num(hi)}</span></div></div>`;
+  return `<div class="gauge ${cls}"><div class="gtrack"><i style="left:${P(v)}%"></i></div><div class="gl"><span>${okLo}</span><span class="r">${okHi}</span></div></div>`;
 }
 function homeHtml(f, shape, info) {
   const lv = f.live || {}, spn = (f.species || "").toLowerCase();
@@ -522,16 +522,14 @@ function homeHtml(f, shape, info) {
     const [a, b] = (info && info.tr) || [16, 24], t = f.temp;
     const st = t < a - 2 ? ["low", "Fria"] : t < a ? ["mid", "Um pouco fria"] : t <= b ? ["ok", "Ideal"] : t <= b + 2 ? ["mid", "Um pouco quente"] : ["low", "Quente"];
     c.push(`<div class="mt"><div class="mh">${I.thermo}<span>Temperatura</span></div>
-      <div class="mv">${num(t)}<small>°C</small></div><div class="msr"><span class="ms ${st[0]}">${st[1]}</span>${when(lv.tempD, "medida")}</div>
-      ${gauge(t, 8, 30, a, b, "t")}
-      <p>Ideal${spn ? " para o " + esc(spn) : ""}: <b>${a}–${b} °C</b></p></div>`);
+      <div class="mv">${num(t)}<small>°C</small></div><div class="msr">${when(lv.tempD, "medida")}</div>
+      ${gauge(t, 8, 30, "fria", "quente", "t")}</div>`);
   }
   if (has(f.o2)) {
     const o = f.o2, st = o >= 6 ? ["ok", "Ótimo"] : o >= 5 ? ["mid", "Adequado"] : ["low", "Baixo"];
     c.push(`<div class="mt"><div class="mh">${I.o2}<span>Oxigénio</span></div>
-      <div class="mv">${num(o)}<small>mg/L</small></div><div class="msr"><span class="ms ${st[0]}">${st[1]}</span>${when(lv.o2D)}</div>
-      ${gauge(o, 3, 10, 6, 10, "o")}
-      <p>Recomendado: <b>acima de 6 mg/L</b></p></div>`);
+      <div class="mv">${num(o)}<small>mg/L</small></div><div class="msr">${when(lv.o2D)}</div>
+      ${gauge(o, 3, 10, "pouco", "muito", "o")}</div>`);
   }
   if (has(f.sal)) c.push(`<div class="mt wide"><div class="mh">${I.salt}<span>Salinidade</span></div><div class="mrow"><div class="mv">${num(f.sal)}<small>‰</small></div><p>${salText(f.sal)}</p></div></div>`);
   if (!c.length && !f.feed && !(lv.feed)) return "";
