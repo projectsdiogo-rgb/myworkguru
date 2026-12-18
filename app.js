@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261218094734";
+var APP_VERSION="20261218130030";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1722,10 +1722,19 @@ function bindDiaryInputs(){
       if(had)saveAlRow(row)}
   });
 }
+/* Ficha pública: guarda a última temperatura/O₂ e a alimentação do dia (a ficha não pode ler o diário) */
+function fichaLive(dk,R,AL){if(readOnly||!state.fichas)return;var ch=false;
+  function num0(v){v=parseFloat(String(v==null?"":v).replace(",","."));return isFinite(v)?v:null}
+  Object.keys(R||{}).forEach(function(id){var f=state.fichas[id],x=R[id];if(!f||!x||typeof x!=="object")return;var lv=f.live=f.live||{};
+    var t=num0(x.temp),o=num0(x.o2);if(t!=null&&(!lv.tempD||dk>=lv.tempD)){lv.temp=t;lv.tempD=dk;ch=true}if(o!=null&&(!lv.o2D||dk>=lv.o2D)){lv.o2=o;lv.o2D=dk;ch=true}});
+  Object.keys(AL||{}).forEach(function(id){var f=state.fichas[id],x=AL[id];if(!f||!x||!x.items)return;var lv=f.live=f.live||{};
+    var it={};Object.keys(x.items).forEach(function(k){var g=num0(x.items[k]);if(g>0)it[k]=g});if(!Object.keys(it).length)return;
+    if(!lv.feedD||dk>=lv.feedD){lv.feed=it;lv.feedD=dk;ch=true}});
+  if(ch)persist()}
 function canEditDay(){if(readOnly){toast("Só leitura — não tem permissão para alterar");return false}return true}
 function writeDay(row,upd,label){
   setSave("saving","A guardar…");
-  return FB.setDoc(FB.doc(FB.db,"diario/"+dDate),upd,{merge:true}).then(function(){idleSave()})
+  var dk0=dDate;return FB.setDoc(FB.doc(FB.db,"diario/"+dDate),upd,{merge:true}).then(function(){idleSave();try{fichaLive(dk0,upd.r,upd.al)}catch(e){}})
     .catch(function(e){row.dataset.pt="";idleSave();toast("Não foi possível guardar "+label+": "+(e&&e.code||e))});
 }
 function saveOxyRow(row){
@@ -1959,7 +1968,7 @@ function showScanReview(j,url){
         if(anyA){upd.al[id]={items:items,t:t,by:by+" (folha)"};nA++;Object.keys(items).forEach(function(f){setLastFood(id,f)})}
       });
       if(!nO&&!nA){toast("Não há valores para gravar");return}
-      var B=FB.writeBatch(FB.db),days=Object.keys(U).sort();days.forEach(function(dk){var u=U[dk];if(!Object.keys(u.r).length)delete u.r;if(!Object.keys(u.al).length)delete u.al;B.set(FB.doc(FB.db,"diario/"+dk),u,{merge:true})});
+      var B=FB.writeBatch(FB.db),days=Object.keys(U).sort();days.forEach(function(dk){var u=U[dk];if(!Object.keys(u.r).length)delete u.r;if(!Object.keys(u.al).length)delete u.al;B.set(FB.doc(FB.db,"diario/"+dk),u,{merge:true})});try{days.forEach(function(dk){fichaLive(dk,U[dk].r,U[dk].al)})}catch(e){}
       setSave("saving","A guardar…");
       B.commit().then(function(){idleSave();closeSheet();toast("Folha passada para a app: "+nO+" registos de oxigénio"+(nA?", "+nA+" de alimentação":"")+(days.length>1?" em "+days.length+" dias":""));var last=days[days.length-1];if(dOpen&&dDate!==last)openDiary(last)})
         .catch(function(e){idleSave();toast("Não foi possível guardar: "+(e&&e.code||e))});

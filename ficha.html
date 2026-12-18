@@ -112,6 +112,10 @@ td{padding:8px 0;border-top:1px solid rgba(255,255,255,.12)}.r{text-align:right}
 .meter i{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--sea);transform:translate(-50%,-50%);box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .meter span{position:absolute;top:12px;font-size:10.5px;color:var(--muted)}
 .cd.hasm{padding-bottom:22px}
+.v .when{display:block;font-style:normal;font-size:11px;font-weight:600;opacity:.7;margin-top:2px;white-space:nowrap}
+.meal{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:14px;border-radius:18px;background:linear-gradient(135deg,#fff4e3,#ffe9cc);color:#5a3a10}
+.meal .mt{display:block;font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#c46d0d;margin-bottom:4px}
+.meal p{margin:0;font-size:15px;line-height:1.55}.meal strong{color:#8a4a06}
 .feed{display:flex;gap:12px;align-items:center;margin-top:10px;padding:12px;border-radius:18px;border:1.5px dashed var(--line)}
 .feed b{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal)}
 
@@ -291,16 +295,46 @@ function growthHtml(P) {
   </div></section>`;
 }
 
+/* ---------- Medições e refeição do dia (vindas dos registos diários) ---------- */
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+function dkey(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function whenTxt(dk, pre) { if (!dk) return ""; const t = new Date(), y = new Date(Date.now() - 864e5); if (dk === dkey(t)) return pre + " hoje"; if (dk === dkey(y)) return pre + " ontem"; const [Y, M, D] = dk.split("-").map(Number); return pre + " no dia " + D + " de " + MESES[M - 1] + (Y !== t.getFullYear() ? " de " + Y : ""); }
+function pelletTxt(name) {
+  const n = String(name || ""), mm = parseFloat((n.match(/(\d+(?:[.,]\d+)?)\s*mm/i) || [])[1]?.replace(",", ".")), soft = /SH\b|semi|húmid|humid/i.test(n);
+  let size = "";
+  if (mm >= 15) return "bolas de comida macias, do tamanho de uma noz";
+  else if (mm >= 9) size = "grãos do tamanho de um grão-de-bico";
+  else if (mm >= 6) size = "grãos do tamanho de uma ervilha";
+  else if (mm >= 3) size = "grãozinhos do tamanho de uma lentilha";
+  else if (mm > 0) size = "grãos miudinhos, como sementes de sésamo";
+  else size = "ração";
+  return size + (soft ? ", macias e húmidas, quase como massa fresca" : "");
+}
+function mealHtml(lv) {
+  if (!lv || !lv.feed) return "";
+  const items = Object.entries(lv.feed).filter(([, g]) => g > 0); if (!items.length) return "";
+  const tot = items.reduce((a, [, g]) => a + g, 0), today = lv.feedD === dkey(new Date());
+  const kinds = [...new Set(items.map(([k]) => pelletTxt(k)))];
+  const list = kinds.length > 1 ? kinds.slice(0, -1).join(", ") + " e " + kinds[kinds.length - 1] : kinds[0];
+  const gtxt = tot >= 1000 ? num(tot / 1000, tot >= 10000 ? 0 : 1) + " kg" : num(Math.round(tot)) + " g";
+  return `<div class="meal">${I.food}<div><span class="mt">${today ? "O menu de hoje" : "A última refeição"}</span>
+    <p>${today ? "Hoje" : whenTxt(lv.feedD, "").trim().replace(/^no dia/, "No dia").replace(/^ontem/, "Ontem")} os peixes deste tanque comeram <strong>${gtxt}</strong> de comida — ${compare(tot, WEIGHTS, "o peso de")}. Foram ${list} — tudo feito de ingredientes do mar e de plantas, com o que precisam para crescer saudáveis.</p></div></div>`;
+}
+
 function homeHtml(f, shape) {
+  const lv = f.live || {};
+  if (lv.temp != null) f = Object.assign({}, f, { temp: lv.temp });
+  if (lv.o2 != null) f = Object.assign({}, f, { o2: lv.o2 });
   const c = [];
-  if (has(f.temp)) c.push(`<div class="cd hasm"><div class="ci">${I.thermo}</div><div><h3>Temperatura</h3><p>${tempText(f.temp)}</p></div><div class="v">${num(f.temp)}<small>°C</small></div><div class="meter t"><i style="left:${pct(f.temp, 8, 30)}%"></i><span style="left:0">fria</span><span style="right:0">quente</span></div></div>`);
+  if (has(f.temp)) c.push(`<div class="cd hasm"><div class="ci">${I.thermo}</div><div><h3>Temperatura</h3><p>${tempText(f.temp)}</p></div><div class="v">${num(f.temp)}<small>°C</small>${lv.tempD ? `<em class="when">${whenTxt(lv.tempD, "medida")}</em>` : ""}</div><div class="meter t"><i style="left:${pct(f.temp, 8, 30)}%"></i><span style="left:0">fria</span><span style="right:0">quente</span></div></div>`);
   if (has(f.sal)) c.push(`<div class="cd"><div class="ci">${I.salt}</div><div><h3>Sal na água</h3><p>${salText(f.sal)}</p></div><div class="v">${num(f.sal)}<small>‰</small></div></div>`);
-  if (has(f.o2)) c.push(`<div class="cd hasm"><div class="ci">${I.o2}</div><div><h3>Oxigénio</h3><p>${o2Text(f.o2)} Os peixes respiram o oxigénio dissolvido na água, pelas guelras.</p></div><div class="v">${num(f.o2)}<small>mg/L</small></div><div class="meter o"><i style="left:${pct(f.o2, 3, 9)}%"></i><span style="left:0">pouco</span><span style="right:0">muito</span></div></div>`);
-  if (!c.length && !f.feed) return "";
+  if (has(f.o2)) c.push(`<div class="cd hasm"><div class="ci">${I.o2}</div><div><h3>Oxigénio</h3><p>${o2Text(f.o2)} Os peixes respiram o oxigénio dissolvido na água, pelas guelras.</p></div><div class="v">${num(f.o2)}<small>mg/L</small>${lv.o2D ? `<em class="when">${whenTxt(lv.o2D, "medido")}</em>` : ""}</div><div class="meter o"><i style="left:${pct(f.o2, 3, 9)}%"></i><span style="left:0">pouco</span><span style="right:0">muito</span></div></div>`);
+  if (!c.length && !f.feed && !(lv.feed)) return "";
   return `<section class="reveal"><div class="home"><p class="eyebrow">A casa deles</p><h2>Como é a água deste tanque</h2>${tankIllu(shape)}
     <div class="cond">${c.join("")}</div>
+    ${mealHtml(lv)}
     ${f.feed ? `<div class="feed">${I.food}<div><b>O que comem</b>${esc(f.feed)}</div></div>` : ""}
-    ${f.condAt && c.length ? `<p class="muted" style="font-size:12.5px;margin:10px 2px 0">Última medição a ${fdate(f.condAt)}.</p>` : ""}</div></section>`;
+    ${f.condAt && c.length && !lv.tempD ? `<p class="muted" style="font-size:12.5px;margin:10px 2px 0">Última medição a ${fdate(f.condAt)}.</p>` : ""}</div></section>`;
 }
 
 function galleryHtml() {
