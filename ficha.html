@@ -27,6 +27,7 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-seri
 .bub{position:absolute;bottom:-20px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.6),rgba(255,255,255,.05) 45%,transparent 60%);animation:rise linear infinite;pointer-events:none;z-index:2}
 @keyframes rise{0%{transform:translate(0,0);opacity:0}10%{opacity:.9}100%{transform:translate(var(--dx),-95svh);opacity:0}}
 .hero .top{position:absolute;top:calc(14px + env(safe-area-inset-top));left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;z-index:3}
+.hero .top .tr{display:flex;gap:6px;align-items:center}.langs{padding:3px!important;gap:2px!important}.langs button{border:0;background:transparent;color:inherit;font:700 11.5px Inter,sans-serif;letter-spacing:.04em;padding:4px 8px;border-radius:99px;cursor:pointer;opacity:.75}.langs button.on{background:rgba(255,255,255,.92);color:var(--sea);opacity:1}
 .pill{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.28);border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:600;letter-spacing:.03em}
 .pill img{width:18px;height:18px;border-radius:5px;background:#fff}
 .hero .txt{position:absolute;left:0;right:0;bottom:84px;z-index:3}
@@ -180,28 +181,157 @@ footer a{color:var(--teal);font-weight:600}
 <script type="module">
 import { FB } from "./firebase.js";
 const out = document.getElementById("out");
+/* ---------- Idiomas (PT / EN / FR) ---------- */
+const LANGS = ["pt", "en", "fr"];
+let LANG = (() => { const q = new URLSearchParams(location.search).get("lang"); if (LANGS.includes(q)) return q; try { const s = localStorage.getItem("ficha_lang"); if (LANGS.includes(s)) return s; } catch (e) {} const n = (navigator.language || "pt").slice(0, 2).toLowerCase(); return LANGS.includes(n) ? n : (n === "es" || n === "gl" ? "pt" : "en"); })();
+const LOC = () => ({ pt: "pt-PT", en: "en-GB", fr: "fr-FR" })[LANG];
+const TX = {
+  pt: {
+    days: n => n + (n === 1 ? " dia" : " dias"), months: n => n + (n === 1 ? " mês" : " meses"), years: n => n + (n === 1 ? " ano" : " anos"), and: " e ",
+    cats: { especie: "Espécie", amostragem: "Amostragem", praticas: "No dia a dia" },
+    about: (w, x) => `mais ou menos ${w} <b>${x}</b>`, times: (w, n, x) => `${w} <b>${n} × ${x}</b>`, less: x => `um pouco menos do que <b>${x}</b>`,
+    wOf: "o peso de", sOf: "o tamanho de",
+    W: ["um clipe", "uma moeda de 2 €", "uma pilha AA", "um ovo", "uma maçã", "um telemóvel", "uma lata de conserva grande", "uma garrafa de água de 1 litro", "um melão pequeno", "um bebé recém-nascido", "um balde de água cheio"],
+    Lg: ["uma unha", "um cartão multibanco", "uma caneta", "um lápis novo", "uma régua escolar", "um teclado de computador", "uma criança de 7 anos"],
+    sal: ["Água doce, como a de um rio.", "Água salobra: mistura de água doce e salgada, como num estuário.", "Tão salgada como a água do mar: cerca de 35 gramas de sal por litro.", "Mais salgada do que a água do mar."],
+    tank: "Tanque", ourTanks: "Os nossos tanques", notFound: "Não encontrámos esse tanque. Escolha um:", choose: "Escolha um tanque para conhecer os peixes que lá vivem:",
+    growE: "Ver crescer", growUp: "Estão a crescer!", growEv: "Como têm evoluído", growFirst: "A primeira pesagem",
+    growP: "De vez em quando a equipa apanha, com cuidado, alguns peixes para os pesar e medir. Chama-se <b>amostragem</b> e serve para saber se estão saudáveis e a crescer bem.",
+    since: d => "desde " + d, xInit: "o peso inicial", perDay: "por dia, em média", allW: n => `Ver todas as pesagens (${n})`, thD: "Data", thW: "Peso médio", thL: "Tamanho", chartA: "Evolução do peso médio",
+    today: "hoje", yest: "ontem", onDay: d => "a " + d,
+    mF: "medida", mM: "medido",
+    pellet: { nut: "bolas de comida macias, do tamanho de uma noz", chick: "grãos do tamanho de um grão-de-bico", pea: "grãos do tamanho de uma ervilha", lentil: "grãozinhos do tamanho de uma lentilha", sesame: "grãos miudinhos, como sementes de sésamo", feed: "ração", soft: ", macias e húmidas, quase como massa fresca" },
+    list: a => a.length > 1 ? a.slice(0, -1).join(", ") + " e " + a[a.length - 1] : a[0],
+    menuToday: "O menu de hoje", lastMeal: "A última refeição",
+    meal: (when, g, cmp, list) => `${when} os peixes deste tanque comeram <strong>${g}</strong> de comida — ${cmp}. Foram ${list} — tudo feito de ingredientes do mar e de plantas, com o que precisam para crescer saudáveis.`,
+    mealWhen: (today, yest, date) => today ? "Hoje" : yest ? "Ontem" : "No dia " + date,
+    cold: "fria", hot: "quente", low: "pouco", high: "muito", temp: "Temperatura", o2: "Oxigénio", salN: "Salinidade",
+    homeE: "A casa deles", homeH: "Como é a água deste tanque", eat: "O que comem", lastM: d => `Última medição a ${d}.`,
+    album: "Álbum", photos: "Fotografias", all: "Todas",
+    noSp: "Espécie por indicar", yrsOld: a => a + " de idade", nFish: n => n + " peixes",
+    fishHere: "peixes neste tanque", avgW: "peso médio", eachW: c => `Cada peixe pesa ${c}.`, length: "comprimento", measure: c => `Medem ${c}.`, old: "de idade", born: d => `Nasceram a <b>${d}</b>.`,
+    daysU: "dias", inTank: "neste tanque", arrived: (d, o) => `Chegaram a <b>${d}</b>${o ? ", vindos de " + o : ""}.`,
+    kv: ["Nome comum", "Nome científico", "Lote", "Origem", "Nascimento", "Entrada no tanque"],
+    meet: "Conheça", more: "Descobrir mais", who: "Quem é?", didYou: "Sabia que…", idCard: "Bilhete de identidade", note: "Nota da equipa",
+    foot1: "Estes peixes são cuidados todos os dias pela nossa equipa.", foot2: d => `Informação atualizada a ${d}.`, foot3: "Equipa: abrir na app",
+    soon: "Em breve", newH: "Novos habitantes", noInfo: "Ainda não há informação sobre este tanque. Volte em breve!", loadErr: "Não foi possível carregar a ficha.", close: "Fechar"
+  },
+  en: {
+    days: n => n + (n === 1 ? " day" : " days"), months: n => n + (n === 1 ? " month" : " months"), years: n => n + (n === 1 ? " year" : " years"), and: " and ",
+    cats: { especie: "Species", amostragem: "Sampling", praticas: "Day to day" },
+    about: (w, x) => `about ${w} <b>${x}</b>`, times: (w, n, x) => `${w} <b>${n} × ${x}</b>`, less: x => `a little less than <b>${x}</b>`,
+    wOf: "the weight of", sOf: "the size of",
+    W: ["a paper clip", "a 2 € coin", "an AA battery", "an egg", "an apple", "a mobile phone", "a large tin can", "a 1-litre bottle of water", "a small melon", "a newborn baby", "a full bucket of water"],
+    Lg: ["a fingernail", "a bank card", "a pen", "a new pencil", "a school ruler", "a computer keyboard", "a 7-year-old child"],
+    sal: ["Fresh water, like a river.", "Brackish water: a mix of fresh and salt water, like in an estuary.", "As salty as seawater: about 35 grams of salt per litre.", "Saltier than seawater."],
+    tank: "Tank", ourTanks: "Our tanks", notFound: "We couldn't find that tank. Choose one:", choose: "Choose a tank to meet the fish that live there:",
+    growE: "Watch them grow", growUp: "They're growing!", growEv: "How they've changed", growFirst: "The first weighing",
+    growP: "Every now and then the team carefully catches a few fish to weigh and measure them. This is called <b>sampling</b>, and it tells us whether they are healthy and growing well.",
+    since: d => "since " + d, xInit: "the starting weight", perDay: "per day, on average", allW: n => `See all weighings (${n})`, thD: "Date", thW: "Average weight", thL: "Length", chartA: "Average weight over time",
+    today: "today", yest: "yesterday", onDay: d => "on " + d,
+    mF: "measured", mM: "measured",
+    pellet: { nut: "soft balls of food, the size of a walnut", chick: "pellets the size of a chickpea", pea: "pellets the size of a pea", lentil: "small pellets the size of a lentil", sesame: "tiny pellets, like sesame seeds", feed: "feed", soft: ", soft and moist, almost like fresh pasta" },
+    list: a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0],
+    menuToday: "Today's menu", lastMeal: "The last meal",
+    meal: (when, g, cmp, list) => `${when} the fish in this tank ate <strong>${g}</strong> of food — ${cmp}. It was ${list} — all made from marine and plant ingredients, with everything they need to grow healthy.`,
+    mealWhen: (today, yest, date) => today ? "Today" : yest ? "Yesterday" : "On " + date + ",",
+    cold: "cold", hot: "warm", low: "low", high: "high", temp: "Temperature", o2: "Oxygen", salN: "Salinity",
+    homeE: "Their home", homeH: "The water in this tank", eat: "What they eat", lastM: d => `Last measured on ${d}.`,
+    album: "Album", photos: "Photos", all: "All",
+    noSp: "Species to be confirmed", yrsOld: a => a + " old", nFish: n => n + " fish",
+    fishHere: "fish in this tank", avgW: "average weight", eachW: c => `Each fish weighs ${c}.`, length: "length", measure: c => `They measure ${c}.`, old: "old", born: d => `Born on <b>${d}</b>.`,
+    daysU: "days", inTank: "in this tank", arrived: (d, o) => `Arrived on <b>${d}</b>${o ? ", from " + o : ""}.`,
+    kv: ["Common name", "Scientific name", "Batch", "Origin", "Hatched", "Arrived in tank"],
+    meet: "Meet the", more: "Find out more", who: "Who is it?", didYou: "Did you know…", idCard: "Identity card", note: "Note from the team",
+    foot1: "These fish are cared for every day by our team.", foot2: d => `Information updated on ${d}.`, foot3: "Team: open in the app",
+    soon: "Coming soon", newH: "New residents", noInfo: "There is no information about this tank yet. Come back soon!", loadErr: "The page could not be loaded.", close: "Close"
+  },
+  fr: {
+    days: n => n + (n === 1 ? " jour" : " jours"), months: n => n + " mois", years: n => n + (n === 1 ? " an" : " ans"), and: " et ",
+    cats: { especie: "Espèce", amostragem: "Échantillonnage", praticas: "Au quotidien" },
+    about: (w, x) => w === "P" ? `à peu près autant qu’<b>${x}</b>` : `à peu près la taille d’<b>${x}</b>`, times: (w, n, x) => w === "P" ? `autant que <b>${n} × ${x}</b>` : `la taille de <b>${n} × ${x}</b>`, less: x => `un peu moins qu’<b>${x}</b>`,
+    wOf: "P", sOf: "S",
+    W: ["un trombone", "une pièce de 2 €", "une pile AA", "un œuf", "une pomme", "un téléphone portable", "une grande boîte de conserve", "une bouteille d’eau d’1 litre", "un petit melon", "un nouveau-né", "un seau d’eau plein"],
+    Lg: ["un ongle", "une carte bancaire", "un stylo", "un crayon neuf", "une règle d’écolier", "un clavier d’ordinateur", "un enfant de 7 ans"],
+    sal: ["Eau douce, comme celle d’une rivière.", "Eau saumâtre : un mélange d’eau douce et d’eau salée, comme dans un estuaire.", "Aussi salée que l’eau de mer : environ 35 grammes de sel par litre.", "Plus salée que l’eau de mer."],
+    tank: "Bassin", ourTanks: "Nos bassins", notFound: "Nous n’avons pas trouvé ce bassin. Choisissez-en un :", choose: "Choisissez un bassin pour découvrir les poissons qui y vivent :",
+    growE: "Les voir grandir", growUp: "Ils grandissent !", growEv: "Leur évolution", growFirst: "La première pesée",
+    growP: "De temps en temps, l’équipe attrape délicatement quelques poissons pour les peser et les mesurer. C’est ce qu’on appelle un <b>échantillonnage</b> : il permet de vérifier qu’ils sont en bonne santé et grandissent bien.",
+    since: d => "depuis le " + d, xInit: "le poids de départ", perDay: "par jour, en moyenne", allW: n => `Voir toutes les pesées (${n})`, thD: "Date", thW: "Poids moyen", thL: "Taille", chartA: "Évolution du poids moyen",
+    today: "aujourd’hui", yest: "hier", onDay: d => "le " + d,
+    mF: "mesurée", mM: "mesuré",
+    pellet: { nut: "des boulettes de nourriture moelleuses, de la taille d’une noix", chick: "des granulés de la taille d’un pois chiche", pea: "des granulés de la taille d’un petit pois", lentil: "de petits granulés de la taille d’une lentille", sesame: "de minuscules granulés, comme des graines de sésame", feed: "de l’aliment", soft: ", moelleux et humides, presque comme des pâtes fraîches" },
+    list: a => a.length > 1 ? a.slice(0, -1).join(", ") + " et " + a[a.length - 1] : a[0],
+    menuToday: "Le menu du jour", lastMeal: "Le dernier repas",
+    meal: (when, g, cmp, list) => `${when} les poissons de ce bassin ont mangé <strong>${g}</strong> de nourriture — ${cmp}. C’étaient ${list} — le tout fabriqué à partir d’ingrédients marins et végétaux, avec tout ce qu’il leur faut pour bien grandir.`,
+    mealWhen: (today, yest, date) => today ? "Aujourd’hui," : yest ? "Hier," : "Le " + date + ",",
+    cold: "froide", hot: "chaude", low: "faible", high: "élevé", temp: "Température", o2: "Oxygène", salN: "Salinité",
+    homeE: "Leur maison", homeH: "L’eau de ce bassin", eat: "Ce qu’ils mangent", lastM: d => `Dernière mesure le ${d}.`,
+    album: "Album", photos: "Photos", all: "Toutes",
+    noSp: "Espèce à préciser", yrsOld: a => a, nFish: n => n + " poissons",
+    fishHere: "poissons dans ce bassin", avgW: "poids moyen", eachW: c => `Chaque poisson pèse ${c}.`, length: "longueur", measure: c => `Ils mesurent ${c}.`, old: "d’âge", born: d => `Nés le <b>${d}</b>.`,
+    daysU: "jours", inTank: "dans ce bassin", arrived: (d, o) => `Arrivés le <b>${d}</b>${o ? ", en provenance de " + o : ""}.`,
+    kv: ["Nom commun", "Nom scientifique", "Lot", "Origine", "Naissance", "Arrivée dans le bassin"],
+    meet: "Découvrez", more: "En savoir plus", who: "Qui est-ce ?", didYou: "Le saviez-vous…", idCard: "Carte d’identité", note: "Note de l’équipe",
+    foot1: "Ces poissons sont soignés chaque jour par notre équipe.", foot2: d => `Informations mises à jour le ${d}.`, foot3: "Équipe : ouvrir dans l’application",
+    soon: "Bientôt", newH: "Nouveaux habitants", noInfo: "Il n’y a pas encore d’informations sur ce bassin. Revenez bientôt !", loadErr: "Impossible de charger la fiche.", close: "Fermer"
+  }
+};
+const TL = () => TX[LANG];
+/* nomes e curiosidades das espécies nas 3 línguas */
+const SP_TX = {
+  solea: { n: { pt: "Linguado", en: "Senegalese sole", fr: "Sole sénégalaise" }, f: {
+    pt: [["Peixe achatado", "Nasce com um olho de cada lado da cabeça, como os outros peixes. Ao crescer, um dos olhos “viaja” e ficam os dois do mesmo lado do corpo."], ["Mestre da camuflagem", "Passa o dia deitado no fundo, muitas vezes meio enterrado na areia, com uma cor parecida com a do fundo."]],
+    en: [["A flatfish", "It hatches with one eye on each side of its head, like other fish. As it grows, one eye “travels” until both are on the same side of the body."], ["Master of camouflage", "It spends the day lying on the bottom, often half-buried in the sand, with a colour that matches its surroundings."]],
+    fr: [["Un poisson plat", "Il naît avec un œil de chaque côté de la tête, comme les autres poissons. En grandissant, un œil « voyage » et les deux se retrouvent du même côté du corps."], ["Maître du camouflage", "Il passe la journée posé sur le fond, souvent à moitié enfoui dans le sable, avec une couleur proche de celle du fond."]] } },
+  sparus: { n: { pt: "Dourada", en: "Gilthead seabream", fr: "Dorade royale" }, f: {
+    pt: [["Porquê “dourada”?", "Tem uma faixa dourada entre os olhos, como uma sobrancelha, que lhe dá o nome."], ["Muda de sexo", "A maioria das douradas começa a vida como macho e, mais tarde, transforma-se em fêmea."]],
+    en: [["Why “gilthead”?", "It has a golden band between its eyes, like an eyebrow, which gives it its name."], ["It changes sex", "Most gilthead seabream start life as males and later become females."]],
+    fr: [["Pourquoi « royale » ?", "Elle porte une bande dorée entre les yeux, comme un sourcil, qui lui a donné son nom."], ["Elle change de sexe", "La plupart des dorades commencent leur vie en mâles, puis deviennent femelles."]] } },
+  dicentrarchus: { n: { pt: "Robalo", en: "European seabass", fr: "Bar commun" }, f: {
+    pt: [["Viajante", "Aguenta água salgada e também água quase doce, por isso entra em rias e estuários."], ["Caçador", "É um predador ágil, que caça pequenos peixes e crustáceos."]],
+    en: [["A traveller", "It tolerates salt water and almost fresh water, so it swims into estuaries and lagoons."], ["A hunter", "It is an agile predator that hunts small fish and crustaceans."]],
+    fr: [["Un voyageur", "Il supporte l’eau salée comme l’eau presque douce, c’est pourquoi il remonte les estuaires."], ["Un chasseur", "C’est un prédateur agile qui chasse de petits poissons et des crustacés."]] } },
+  epinephelus: { n: { pt: "Mero", en: "Dusky grouper", fr: "Mérou brun" }, f: {
+    pt: [["Vida longa", "Pode viver mais de 50 anos e ultrapassar 1 metro de comprimento."], ["Muda de sexo", "Os meros nascem fêmeas e, com a idade, alguns transformam-se em machos."], ["Espécie a proteger", "No mar é uma espécie ameaçada. Estudá-la ajuda a conhecê-la e a protegê-la."]],
+    en: [["A long life", "It can live for more than 50 years and grow over 1 metre long."], ["It changes sex", "Groupers are born female and, with age, some become males."], ["A species to protect", "In the wild it is a threatened species. Studying it helps us understand and protect it."]],
+    fr: [["Une longue vie", "Il peut vivre plus de 50 ans et dépasser 1 mètre de long."], ["Il change de sexe", "Les mérous naissent femelles et, avec l’âge, certains deviennent mâles."], ["Une espèce à protéger", "En mer, c’est une espèce menacée. L’étudier aide à mieux la connaître et à la protéger."]] } },
+  argyrosomus: { n: { pt: "Corvina", en: "Meagre", fr: "Maigre" }, f: {
+    pt: [["Peixe que “fala”", "Faz sons graves, como um tambor, usando a bexiga natatória."], ["Gigante", "No mar pode ultrapassar os 2 metros."]],
+    en: [["A fish that “talks”", "It makes deep, drum-like sounds using its swim bladder."], ["A giant", "In the wild it can grow over 2 metres long."]],
+    fr: [["Un poisson qui « parle »", "Il émet des sons graves, comme un tambour, grâce à sa vessie natatoire."], ["Un géant", "En mer, il peut dépasser 2 mètres."]] } },
+  diplodus: { n: { pt: "Sargo", en: "White seabream", fr: "Sar commun" }, f: {
+    pt: [["Riscas pretas", "Reconhece-se pelas riscas verticais escuras e por uma mancha preta junto à cauda."]],
+    en: [["Black stripes", "You can recognise it by its dark vertical stripes and a black spot near the tail."]],
+    fr: [["Rayures noires", "On le reconnaît à ses bandes verticales sombres et à une tache noire près de la queue."]] } }
+};
+function langSwitch() { return `<span class="pill langs" role="group" aria-label="Idioma / Language">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? "on" : ""}" aria-pressed="${l === LANG}">${l.toUpperCase()}</button>`).join("")}</span>`; }
+function setLang(l) { if (!LANGS.includes(l) || l === LANG) return; LANG = l; try { localStorage.setItem("ficha_lang", l); } catch (e) {} document.documentElement.lang = l; draw(); }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-lang]"); if (b) setLang(b.dataset.lang); });
+document.documentElement.lang = LANG;
+
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const num = (x, d = 1) => (+x || 0).toLocaleString("pt-PT", { maximumFractionDigits: d });
-const fdate = (t) => t ? new Date(t).toLocaleDateString("pt-PT", { day: "numeric", month: "long", year: "numeric" }) : "—";
-const fshort = (t) => new Date(t).toLocaleDateString("pt-PT", { day: "numeric", month: "short" }).replace(".", "");
+const num = (x, d = 1) => (+x || 0).toLocaleString(LOC(), { maximumFractionDigits: d });
+const fdate = (t) => t ? new Date(t).toLocaleDateString(LOC(), { day: "numeric", month: "long", year: "numeric" }) : "—";
+const fshort = (t) => new Date(t).toLocaleDateString(LOC(), { day: "numeric", month: "short" }).replace(".", "");
 const has = (v) => v !== null && v !== undefined && v !== "";
-function age(b) { if (!b) return ""; const days = Math.floor((Date.now() - b) / 864e5); if (days < 0) return ""; if (days < 60) return days + (days === 1 ? " dia" : " dias"); const m = Math.floor(days / 30.44); if (m < 24) return m + " meses"; const y = Math.floor(m / 12), r = m % 12; return y + (y === 1 ? " ano" : " anos") + (r ? " e " + r + (r === 1 ? " mês" : " meses") : ""); }
+function age(b) { if (!b) return ""; const days = Math.floor((Date.now() - b) / 864e5); if (days < 0) return ""; const X = TL(); if (days < 60) return X.days(days); const m = Math.floor(days / 30.44); if (m < 24) return X.months(m); const y = Math.floor(m / 12), r = m % 12; return X.years(y) + (r ? X.and + X.months(r) : ""); }
 const daysSince = (t) => Math.max(0, Math.floor((Date.now() - t) / 864e5));
-const CATS = { especie: "Espécie", amostragem: "Amostragem", praticas: "No dia a dia" };
+const CATS = new Proxy({}, { get: (_, k) => TL().cats[k], ownKeys: () => ["especie", "amostragem", "praticas"], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
 const TANKS = Array.from({ length: 12 }, (_, i) => "R" + (i + 1));
 const id = new URLSearchParams(location.search).get("t");
 
 /* ---------- Comparações do dia a dia, para quem não é da área ---------- */
-const WEIGHTS = [[1, "um clipe"], [8.5, "uma moeda de 2 €"], [23, "uma pilha AA"], [60, "um ovo"], [150, "uma maçã"], [190, "um telemóvel"], [400, "uma lata de conserva grande"], [1000, "uma garrafa de água de 1 litro"], [1500, "um melão pequeno"], [3500, "um bebé recém-nascido"], [10000, "um balde de água cheio"]];
-const LENGTHS = [[1.5, "uma unha"], [8.5, "um cartão multibanco"], [15, "uma caneta"], [19, "um lápis novo"], [30, "uma régua escolar"], [45, "um teclado de computador"], [120, "uma criança de 7 anos"]];
+const WEIGHTS = [1, 8.5, 23, 60, 150, 190, 400, 1000, 1500, 3500, 10000].map((v, i) => [v, i, "W"]);
+const LENGTHS = [1.5, 8.5, 15, 19, 30, 45, 120].map((v, i) => [v, i, "Lg"]);
 function compare(v, table, what) {
   if (!(v > 0)) return "";
   let best = table[0], bd = Infinity;
   for (const t of table) { const d = Math.abs(Math.log(v / t[0])); if (d < bd) { bd = d; best = t; } }
-  const r = v / best[0];
-  if (r > 0.8 && r < 1.25) return `mais ou menos ${what} <b>${best[1]}</b>`;
-  if (r >= 1.25) return `${what} <b>${num(Math.round(r * 2) / 2, 1)} × ${best[1]}</b>`;
-  return `um pouco menos do que <b>${best[1]}</b>`;
+  const r = v / best[0], X = TL(), nm = X[best[2]][best[1]], w = what === "w" ? X.wOf : X.sOf;
+  if (r > 0.8 && r < 1.25) return X.about(w, nm);
+  if (r >= 1.25) return X.times(w, num(Math.round(r * 2) / 2, 1), nm);
+  return X.less(nm);
 }
 
 /* ---------- Curiosidades de espécies comuns em aquacultura ---------- */
@@ -213,7 +343,7 @@ const SPECIES = [
   { m: /argyrosomus|corvina/i, shape: "fish", sp: "argyrosomus", tr: [17, 25], facts: [["Peixe que “fala”", "Faz sons graves, como um tambor, usando a bexiga natatória."], ["Gigante", "No mar pode ultrapassar os 2 metros."]] },
   { m: /diplodus|sargo/i, shape: "fish", sp: "diplodus", tr: [16, 24], facts: [["Riscas pretas", "Reconhece-se pelas riscas verticais escuras e por uma mancha preta junto à cauda."]] },
 ];
-const spInfo = (f) => SPECIES.find(s => s.m.test((f.sci || "") + " " + (f.species || ""))) || { shape: "fish", facts: [] };
+const spInfo = (f) => { const s = SPECIES.find(s => s.m.test((f.sci || "") + " " + (f.species || ""))); if (!s) return { shape: "fish", facts: [] }; const x = SP_TX[s.sp]; return Object.assign({}, s, { facts: x ? x.f[LANG] : s.facts, tname: x && x.n[LANG] }); };
 
 /* ---------- Ilustrações (SVG desenhado aqui) ---------- */
 let FISH_N = 0;
@@ -456,16 +586,16 @@ function tankIllu(shape) {
 
 /* ---------- Condições em linguagem simples ---------- */
 function tempText(t) { if (t < 12) return "Água fria, como o mar do norte da Europa."; if (t < 17) return "Água fresca, como o mar de Portugal no inverno."; if (t < 21) return "Água amena, como o mar de Portugal na primavera."; if (t < 25) return "Água temperada, como o mar do Algarve no verão."; return "Água quente, como os mares tropicais."; }
-function salText(s) { if (s < 1) return "Água doce, como a de um rio."; if (s < 25) return "Água salobra: mistura de água doce e salgada, como num estuário."; if (s < 39) return "Tão salgada como a água do mar: cerca de 35 gramas de sal por litro."; return "Mais salgada do que a água do mar."; }
+function salText(s) { const A = TL().sal; return s < 1 ? A[0] : s < 25 ? A[1] : s < 39 ? A[2] : A[3]; }
 function o2Text(o) { if (o >= 6) return "Bem oxigenada: os peixes respiram com conforto."; if (o >= 5) return "Oxigénio adequado; a equipa vai acompanhando."; return "Abaixo do ideal; a equipa está atenta."; }
 const pct = (v, a, b) => Math.max(3, Math.min(97, (v - a) / (b - a) * 100));
 
 let F = null, PH = [], filt = "", heroFull = {};
 const WAVE = '<svg class="wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q150 0 300 30 T600 30 T900 30 T1200 30 V60 H0Z" fill="currentColor"/></svg>';
 const bubbles = () => Array.from({ length: 14 }, (_, i) => { const s = 5 + (i * 7) % 16; return `<span class="bub" style="left:${(i * 37) % 100}%;width:${s}px;height:${s}px;--dx:${(i % 2 ? 1 : -1) * (10 + i * 3)}px;animation-duration:${9 + (i * 5) % 11}s;animation-delay:-${(i * 2.3) % 12}s"></span>`; }).join("");
-const TOP = () => `<div class="top"><span class="pill"><img src="icon-192.png" alt="">MyWorkGuru</span><span class="pill">Tanque ${esc(id)}</span></div>`;
+const TOP = () => `<div class="top"><span class="pill"><img src="icon-192.png" alt="">MyWorkGuru</span><span class="tr">${langSwitch()}<span class="pill">${TL().tank} ${esc(id)}</span></span></div>`;
 
-function picker(msg) { out.innerHTML = `<div class="hero" style="height:46svh;min-height:300px"><div class="tint"></div>${bubbles()}<div class="txt"><div class="wrap"><div class="kicker">MyWorkGuru</div><h1>Os nossos tanques</h1></div></div>${WAVE}</div><div class="wrap"><p class="lead">${esc(msg)}</p><div class="list">${TANKS.map(t => `<a href="?t=${t}">${t}</a>`).join("")}</div></div>`; }
+function picker(msg) { out.innerHTML = `<div class="hero" style="height:46svh;min-height:300px"><div class="tint"></div>${bubbles()}<div class="top"><span class="pill"><img src="icon-192.png" alt="">MyWorkGuru</span><span class="tr">${langSwitch()}</span></div><div class="txt"><div class="wrap"><div class="kicker">MyWorkGuru</div><h1>${TL().ourTanks}</h1></div></div>${WAVE}</div><div class="wrap"><p class="lead">${esc(msg)}</p><div class="list">${TANKS.map(t => `<a href="?t=${t}">${t}</a>`).join("")}</div></div>`; }
 
 function growthHtml(P) {
   const pts = P.filter(w => w.weight > 0).sort((a, b) => a.t - b.t);
@@ -480,7 +610,7 @@ function growthHtml(P) {
     let hi = Math.max(...pts.map(p => p.weight)), lo = Math.min(...pts.map(p => p.weight)); const pad = (hi - lo) * .15 || 1; lo = Math.max(0, lo - pad); hi += pad;
     const X = t => L + (W - L - R) * ((t - t0) / ((t1 - t0) || 1)), Y = v => H - B - (H - T - B) * ((v - lo) / ((hi - lo) || 1));
     const d = pts.map((p, i) => (i ? "L" : "M") + X(p.t).toFixed(1) + " " + Y(p.weight).toFixed(1)).join("");
-    chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do peso médio">
+    chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${TL().chartA}">
       <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb347" stop-opacity=".45"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></linearGradient></defs>
       <path d="${d}L${X(t1).toFixed(1)} ${H - B}L${X(t0).toFixed(1)} ${H - B}Z" fill="url(#ga)"/>
       <path d="${d}" fill="none" stroke="#ffb347" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
@@ -488,12 +618,12 @@ function growthHtml(P) {
       <text x="${L}" y="${H - 3}">${fshort(t0)}</text><text x="${W - R}" y="${H - 3}" text-anchor="end">${fshort(t1)}</text>
       <text x="${L - 5}" y="${(Y(hi - pad) + 3).toFixed(1)}" text-anchor="end">${num(hi - pad, 0)} g</text><text x="${L - 5}" y="${(Y(lo + pad) + 3).toFixed(1)}" text-anchor="end">${num(lo + pad, 0)} g</text></svg>`;
   }
-  return `<section class="reveal"><div class="grow"><p class="eyebrow">Ver crescer</p><h2>${pts.length > 1 ? (dg >= 0 ? "Estão a crescer!" : "Como têm evoluído") : "A primeira pesagem"}</h2>
-    <p style="margin:0;opacity:.85;font-size:15px;line-height:1.55">De vez em quando a equipa apanha, com cuidado, alguns peixes para os pesar e medir. Chama-se <b>amostragem</b> e serve para saber se estão saudáveis e a crescer bem.</p>
+  return `<section class="reveal"><div class="grow"><p class="eyebrow">${TL().growE}</p><h2>${pts.length > 1 ? (dg >= 0 ? TL().growUp : TL().growEv) : TL().growFirst}</h2>
+    <p style="margin:0;opacity:.85;font-size:15px;line-height:1.55">${TL().growP}</p>
     <div class="school">${school}</div>
-    ${pts.length > 1 ? `<div class="big"><div><b>${dg >= 0 ? "+" : ""}${num(dg)} g</b><span>desde ${fshort(first.t)}</span></div>${first.weight && dg > 0 ? `<div><b>×${num(last.weight / first.weight, 1)}</b><span>o peso inicial</span></div>` : ""}<div><b>${num(dg / days, 2)} g</b><span>por dia, em média</span></div></div>` : ""}
+    ${pts.length > 1 ? `<div class="big"><div><b>${dg >= 0 ? "+" : ""}${num(dg)} g</b><span>${TL().since(fshort(first.t))}</span></div>${first.weight && dg > 0 ? `<div><b>×${num(last.weight / first.weight, 1)}</b><span>${TL().xInit}</span></div>` : ""}<div><b>${num(dg / days, 2)} g</b><span>${TL().perDay}</span></div></div>` : ""}
     ${chart}
-    <details class="tbl"><summary>Ver todas as pesagens (${P.length}) ${I.down}</summary><table><thead><tr><th>Data</th><th class="r">Peso médio</th><th class="r">Tamanho</th></tr></thead><tbody>${P.map(x => `<tr><td>${fshort(x.t)} ${new Date(x.t).getFullYear()}</td><td class="r">${x.weight ? num(x.weight) + " g" : "—"}</td><td class="r">${x.length ? num(x.length) + " cm" : "—"}</td></tr>`).join("")}</tbody></table></details>
+    <details class="tbl"><summary>${TL().allW(P.length)} ${I.down}</summary><table><thead><tr><th>${TL().thD}</th><th class="r">${TL().thW}</th><th class="r">${TL().thL}</th></tr></thead><tbody>${P.map(x => `<tr><td>${fshort(x.t)} ${new Date(x.t).getFullYear()}</td><td class="r">${x.weight ? num(x.weight) + " g" : "—"}</td><td class="r">${x.length ? num(x.length) + " cm" : "—"}</td></tr>`).join("")}</tbody></table></details>
   </div></section>`;
 }
 
@@ -502,25 +632,20 @@ const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","ag
 function dkey(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 function whenTxt(dk, pre) { if (!dk) return ""; const t = new Date(), y = new Date(Date.now() - 864e5); if (dk === dkey(t)) return pre + " hoje"; if (dk === dkey(y)) return pre + " ontem"; const [Y, M, D] = dk.split("-").map(Number); return pre + " no dia " + D + " de " + MESES[M - 1] + (Y !== t.getFullYear() ? " de " + Y : ""); }
 function pelletTxt(name) {
-  const n = String(name || ""), mm = parseFloat((n.match(/(\d+(?:[.,]\d+)?)\s*mm/i) || [])[1]?.replace(",", ".")), soft = /SH\b|semi|húmid|humid/i.test(n);
-  let size = "";
-  if (mm >= 15) return "bolas de comida macias, do tamanho de uma noz";
-  else if (mm >= 9) size = "grãos do tamanho de um grão-de-bico";
-  else if (mm >= 6) size = "grãos do tamanho de uma ervilha";
-  else if (mm >= 3) size = "grãozinhos do tamanho de uma lentilha";
-  else if (mm > 0) size = "grãos miudinhos, como sementes de sésamo";
-  else size = "ração";
-  return size + (soft ? ", macias e húmidas, quase como massa fresca" : "");
+  const n = String(name || ""), mm = parseFloat((n.match(/(\d+(?:[.,]\d+)?)\s*mm/i) || [])[1]?.replace(",", ".")), soft = /SH\b|semi|húmid|humid/i.test(n), K = TL().pellet;
+  if (mm >= 15) return K.nut;
+  const size = mm >= 9 ? K.chick : mm >= 6 ? K.pea : mm >= 3 ? K.lentil : mm > 0 ? K.sesame : K.feed;
+  return size + (soft ? K.soft : "");
 }
 function mealHtml(lv) {
   if (!lv || !lv.feed) return "";
   const items = Object.entries(lv.feed).filter(([, g]) => g > 0); if (!items.length) return "";
   const tot = items.reduce((a, [, g]) => a + g, 0), today = lv.feedD === dkey(new Date());
   const kinds = [...new Set(items.map(([k]) => pelletTxt(k)))];
-  const list = kinds.length > 1 ? kinds.slice(0, -1).join(", ") + " e " + kinds[kinds.length - 1] : kinds[0];
+  const list = TL().list(kinds), yest = lv.feedD === dkey(new Date(Date.now() - 864e5));
   const gtxt = tot >= 1000 ? num(tot / 1000, tot >= 10000 ? 0 : 1) + " kg" : num(Math.round(tot)) + " g";
-  return `<div class="meal">${I.food}<div><span class="mt">${today ? "O menu de hoje" : "A última refeição"}</span>
-    <p>${today ? "Hoje" : whenTxt(lv.feedD, "").trim().replace(/^no dia/, "No dia").replace(/^ontem/, "Ontem")} os peixes deste tanque comeram <strong>${gtxt}</strong> de comida — ${compare(tot, WEIGHTS, "o peso de")}. Foram ${list} — tudo feito de ingredientes do mar e de plantas, com o que precisam para crescer saudáveis.</p></div></div>`;
+  return `<div class="meal">${I.food}<div><span class="mt">${today ? TL().menuToday : TL().lastMeal}</span>
+    <p>${TL().meal(TL().mealWhen(today, yest, new Date(lv.feedD + "T12:00:00").toLocaleDateString(LOC(), { day: "numeric", month: "long" })), gtxt, compare(tot, WEIGHTS, "w"), list)}</p></div></div>`;
 }
 
 function gauge(v, lo, hi, okLo, okHi, cls) {
@@ -532,35 +657,35 @@ function homeHtml(f, shape, info) {
   if (lv.temp != null) f = Object.assign({}, f, { temp: lv.temp });
   if (lv.o2 != null) f = Object.assign({}, f, { o2: lv.o2 });
   if (lv.sal != null) f = Object.assign({}, f, { sal: lv.sal });
-  const when = (d, w) => { if (!d) return ""; const t = dkey(new Date()), y = dkey(new Date(Date.now() - 864e5)); return `<span class="mwhen">${w || "medido"} ${d === t ? "hoje" : d === y ? "ontem" : "a " + d.slice(8, 10) + "/" + d.slice(5, 7)}</span>`; };
+  const X = TL(), when = (d, w) => { if (!d) return ""; const t = dkey(new Date()), y = dkey(new Date(Date.now() - 864e5)); return `<span class="mwhen">${w || X.mM} ${d === t ? X.today : d === y ? X.yest : X.onDay(d.slice(8, 10) + "/" + d.slice(5, 7))}</span>`; };
   const c = [];
   if (has(f.temp)) {
     const [a, b] = (info && info.tr) || [16, 24], t = f.temp;
     const st = t < a - 2 ? ["low", "Fria"] : t < a ? ["mid", "Um pouco fria"] : t <= b ? ["ok", "Ideal"] : t <= b + 2 ? ["mid", "Um pouco quente"] : ["low", "Quente"];
-    c.push(`<div class="mt"><div class="mh">${I.thermo}<span>Temperatura</span></div>
-      <div class="mv">${num(t)}<small>°C</small></div><div class="msr">${when(lv.tempD, "medida")}</div>
-      ${gauge(t, 8, 30, "fria", "quente", "t")}</div>`);
+    c.push(`<div class="mt"><div class="mh">${I.thermo}<span>${X.temp}</span></div>
+      <div class="mv">${num(t)}<small>°C</small></div><div class="msr">${when(lv.tempD, X.mF)}</div>
+      ${gauge(t, 8, 30, X.cold, X.hot, "t")}</div>`);
   }
   if (has(f.o2)) {
     const o = f.o2, st = o >= 6 ? ["ok", "Ótimo"] : o >= 5 ? ["mid", "Adequado"] : ["low", "Baixo"];
-    c.push(`<div class="mt"><div class="mh">${I.o2}<span>Oxigénio</span></div>
+    c.push(`<div class="mt"><div class="mh">${I.o2}<span>${X.o2}</span></div>
       <div class="mv">${num(o)}<small>mg/L</small></div><div class="msr">${when(lv.o2D)}</div>
-      ${gauge(o, 3, 10, "pouco", "muito", "o")}</div>`);
+      ${gauge(o, 3, 10, X.low, X.high, "o")}</div>`);
   }
-  if (has(f.sal)) c.push(`<div class="mt wide"><div class="mh">${I.salt}<span>Salinidade</span></div><div class="mrow"><div class="mv">${num(f.sal)}<small>‰</small></div><div><p>${salText(f.sal)}</p>${lv.salD ? `<div class="msr" style="margin-top:6px">${when(lv.salD, "medida")}</div>` : ""}</div></div></div>`);
+  if (has(f.sal)) c.push(`<div class="mt wide"><div class="mh">${I.salt}<span>${X.salN}</span></div><div class="mrow"><div class="mv">${num(f.sal)}<small>‰</small></div><div><p>${salText(f.sal)}</p>${lv.salD ? `<div class="msr" style="margin-top:6px">${when(lv.salD, X.mF)}</div>` : ""}</div></div></div>`);
   if (!c.length && !f.feed && !(lv.feed)) return "";
-  return `<section class="reveal"><div class="home"><p class="eyebrow">A casa deles</p><h2>Como é a água deste tanque</h2>${tankIllu(shape)}
+  return `<section class="reveal"><div class="home"><p class="eyebrow">${X.homeE}</p><h2>${X.homeH}</h2>${tankIllu(shape)}
     <div class="metrics">${c.join("")}</div>
     ${mealHtml(lv)}
-    ${f.feed ? `<div class="feed">${I.food}<div><b>O que comem</b>${esc(f.feed)}</div></div>` : ""}
-    ${f.condAt && c.length && !lv.tempD ? `<p class="muted" style="font-size:12.5px;margin:10px 2px 0">Última medição a ${fdate(f.condAt)}.</p>` : ""}</div></section>`;
+    ${f.feed ? `<div class="feed">${I.food}<div><b>${X.eat}</b>${esc(f.feed)}</div></div>` : ""}
+    ${f.condAt && c.length && !lv.tempD ? `<p class="muted" style="font-size:12.5px;margin:10px 2px 0">${X.lastM(fdate(f.condAt))}</p>` : ""}</div></section>`;
 }
 
 function galleryHtml() {
   if (!PH.length) return "";
   const cats = Object.keys(CATS).filter(k => PH.some(p => p.cat === k)), L = PH.filter(p => !filt || p.cat === filt);
-  return `<section class="reveal" id="gal"><p class="eyebrow">Álbum</p><h2>Fotografias</h2>
-    ${cats.length > 1 ? `<div class="filt"><button data-f="" class="${filt ? "" : "on"}">Todas</button>${cats.map(k => `<button data-f="${k}" class="${filt === k ? "on" : ""}">${CATS[k]}</button>`).join("")}</div>` : ""}
+  return `<section class="reveal" id="gal"><p class="eyebrow">${TL().album}</p><h2>${TL().photos}</h2>
+    ${cats.length > 1 ? `<div class="filt"><button data-f="" class="${filt ? "" : "on"}">${TL().all}</button>${cats.map(k => `<button data-f="${k}" class="${filt === k ? "on" : ""}">${CATS[k]}</button>`).join("")}</div>` : ""}
     <div class="polas">${L.map((p, i) => `<button class="pola" data-i="${PH.indexOf(p)}" style="--r:${[-1.6, 1.4, -.8, 1.8, -1.2][i % 5]}deg"><img src="${p.thumb}" alt="" loading="lazy"><span>${esc(p.caption || CATS[p.cat] || "")}</span><em>${CATS[p.cat] || ""} · ${fshort(p.t || Date.now())}</em></button>`).join("")}</div></section>`;
 }
 function bindGallery() {
@@ -573,7 +698,7 @@ function full(pid) { if (!fullCache[pid]) fullCache[pid] = FB.getDoc(FB.doc(FB.d
 function lightbox(i, list) {
   let k = Math.max(0, list.indexOf(PH[i]));
   const lb = document.createElement("div"); lb.className = "lb";
-  lb.innerHTML = `<span class="cnt"></span><button class="x" aria-label="Fechar">×</button>${list.length > 1 ? '<button class="nav prev" aria-label="Anterior">‹</button><button class="nav next" aria-label="Seguinte">›</button>' : ""}<img alt=""><div class="cap"></div>`;
+  lb.innerHTML = `<span class="cnt"></span><button class="x" aria-label="${TL().close}">×</button>${list.length > 1 ? '<button class="nav prev" aria-label="Anterior">‹</button><button class="nav next" aria-label="Seguinte">›</button>' : ""}<img alt=""><div class="cap"></div>`;
   document.body.appendChild(lb); document.body.style.overflow = "hidden";
   const img = lb.querySelector("img"), cap = lb.querySelector(".cap"), cnt = lb.querySelector(".cnt");
   function show() { const p = list[k]; img.src = p.thumb; cap.innerHTML = `${esc(p.caption || CATS[p.cat] || "")}<small>${CATS[p.cat] || ""} · ${fdate(p.t)}</small>`; cnt.textContent = list.length > 1 ? `${k + 1} / ${list.length}` : ""; const want = p.id; full(want).then(d => { if (d && list[k].id === want) img.src = d; }); }
@@ -596,56 +721,59 @@ function reveal(now) {
 const cover = () => F && ((F.cover && PH.find(p => p.id === F.cover)) || PH.find(p => p.cat === "especie")) || null;
 
 function render() {
-  const f = F, info = spInfo(f), name = f.species || "Espécie por indicar";
-  document.title = `${name} · Tanque ${id}`;
+  const f = F, info = spInfo(f), X = TL(), name = (LANG !== "pt" && info.tname) || f.species || X.noSp;
+  document.title = `${name} · ${X.tank} ${id}`;
   const P = (f.pesagens || []).slice().sort((a, b) => b.t - a.t), w = P[0], cov = cover();
-  const tags = [age(f.birth) && age(f.birth) + " de idade", f.count && num(f.count, 0) + " peixes"].filter(Boolean);
+  const tags = [age(f.birth) && X.yrsOld(age(f.birth)), f.count && X.nFish(num(f.count, 0))].filter(Boolean);
   const nums = [];
-  if (f.count) nums.push(`<div class="num c1 wide"><div class="ic">${I.fish}</div><div><b>${num(f.count, 0)}</b><div class="k">peixes neste tanque</div></div><div class="school-mini">${miniFish(22)}${miniFish(30)}${miniFish(18)}</div></div>`);
-  if (w && w.weight) nums.push(`<div class="num c2"><div class="ic">${I.scale}</div><b>${num(w.weight)}<small>g</small></b><div class="k">peso médio</div><div class="cmp">Cada peixe pesa ${compare(w.weight, WEIGHTS, "o peso de")}.</div></div>`);
-  if (w && w.length) nums.push(`<div class="num c3"><div class="ic">${I.ruler}</div><b>${num(w.length)}<small>cm</small></b><div class="k">comprimento</div><div class="cmp">Medem ${compare(w.length, LENGTHS, "o tamanho de")}.</div></div>`);
-  if (f.birth) nums.push(`<div class="num c4"><div class="ic">${I.cake}</div><b style="font-size:23px">${age(f.birth)}</b><div class="k">de idade</div><div class="cmp">Nasceram a <b>${fdate(f.birth)}</b>.</div></div>`);
-  if (f.entry) nums.push(`<div class="num c5"><div class="ic">${I.house}</div><b>${daysSince(f.entry)}<small>dias</small></b><div class="k">neste tanque</div><div class="cmp">Chegaram a <b>${fdate(f.entry)}</b>${f.origin ? ", vindos de " + esc(f.origin) : ""}.</div></div>`);
+  if (f.count) nums.push(`<div class="num c1 wide"><div class="ic">${I.fish}</div><div><b>${num(f.count, 0)}</b><div class="k">${X.fishHere}</div></div><div class="school-mini">${miniFish(22)}${miniFish(30)}${miniFish(18)}</div></div>`);
+  if (w && w.weight) nums.push(`<div class="num c2"><div class="ic">${I.scale}</div><b>${num(w.weight)}<small>g</small></b><div class="k">${X.avgW}</div><div class="cmp">${X.eachW(compare(w.weight, WEIGHTS, "w"))}</div></div>`);
+  if (w && w.length) nums.push(`<div class="num c3"><div class="ic">${I.ruler}</div><b>${num(w.length)}<small>cm</small></b><div class="k">${X.length}</div><div class="cmp">${X.measure(compare(w.length, LENGTHS, "s"))}</div></div>`);
+  if (f.birth) nums.push(`<div class="num c4"><div class="ic">${I.cake}</div><b style="font-size:23px">${age(f.birth)}</b><div class="k">${X.old}</div><div class="cmp">${X.born(fdate(f.birth))}</div></div>`);
+  if (f.entry) nums.push(`<div class="num c5"><div class="ic">${I.house}</div><b>${daysSince(f.entry)}<small>${X.daysU}</small></b><div class="k">${X.inTank}</div><div class="cmp">${X.arrived(fdate(f.entry), f.origin ? esc(f.origin) : "")}</div></div>`);
   const small = nums.filter(n => !n.includes(" wide")).length;
   if (small % 2) { const last = nums.length - 1; nums[last] = nums[last].replace('class="num ', 'class="num wide '); }
   const facts = info.facts.map((x, i) => `<div class="fact"><div class="fi">${i + 1}</div><p><b>${esc(x[0])}</b>${esc(x[1])}</p></div>`).join("");
-  const kv = [["Nome comum", esc(f.species)], ["Nome científico", f.sci ? `<i>${esc(f.sci)}</i>` : ""], ["Lote", esc(f.lote)], ["Origem", esc(f.origin)], ["Nascimento", f.birth ? fdate(f.birth) : ""], ["Entrada no tanque", f.entry ? fdate(f.entry) : ""]].filter(x => x[1]);
+  const kv = [[X.kv[0], esc(name === X.noSp ? "" : name)], [X.kv[1], f.sci ? `<i>${esc(f.sci)}</i>` : ""], [X.kv[2], esc(f.lote)], [X.kv[3], esc(f.origin)], [X.kv[4], f.birth ? fdate(f.birth) : ""], [X.kv[5], f.entry ? fdate(f.entry) : ""]].filter(x => x[1]);
 
   out.innerHTML = `
   <header class="hero">
     ${cov ? `<div class="ph${heroFull[cov.id] ? "" : " lo"}" id="herobg" style="background-image:url('${heroFull[cov.id] || cov.thumb}')"></div>` : `<div class="nophoto">${fishSvg(info.shape, info.sp)}</div>`}
     <div class="tint"></div><div class="rays"></div>${bubbles()}${TOP()}
     <div class="txt"><div class="wrap">
-      <div class="kicker">Conheça</div>
+      <div class="kicker">${X.meet}</div>
       <h1>${esc(name)}</h1>
       ${f.sci ? `<div class="sci">${esc(f.sci)}</div>` : ""}
       ${tags.length ? `<div class="tags">${tags.map(t => `<span>${t}</span>`).join("")}</div>` : ""}
     </div></div>
-    ${WAVE}<a class="cue" href="#c" aria-label="Descobrir mais">${I.down}</a>
+    ${WAVE}<a class="cue" href="#c" aria-label="${X.more}">${I.down}</a>
   </header>
   <main class="wrap" id="c">
     ${nums.length ? `<div class="nums">${nums.join("")}</div>` : ""}
-    ${f.about || facts ? `<section class="reveal"><div class="who"><p class="eyebrow">Quem é?</p><h2>${esc(name)}</h2>
+    ${f.about || facts ? `<section class="reveal"><div class="who"><p class="eyebrow">${X.who}</p><h2>${esc(name)}</h2>
       <div class="illu">${fishSvg(info.shape, info.sp)}</div>
       ${f.about ? `<p class="lead">${esc(f.about)}</p>` : ""}
-      ${facts ? `<div class="facts"><p class="eyebrow" style="margin:4px 0 0">Sabia que…</p>${facts}</div>` : ""}</div></section>` : ""}
+      ${facts ? `<div class="facts"><p class="eyebrow" style="margin:4px 0 0">${X.didYou}</p>${facts}</div>` : ""}</div></section>` : ""}
     ${P.length ? growthHtml(P) : ""}
     ${homeHtml(f, info.shape, info)}
     ${galleryHtml()}
-    ${kv.length ? `<section class="reveal"><div class="idcard"><div class="stamp">${miniFish(110)}</div><p class="eyebrow">Bilhete de identidade</p><div class="kv">${kv.map(([k, v]) => `<span>${k}</span><div>${v}</div>`).join("")}</div></div></section>` : ""}
-    ${f.notes ? `<section class="reveal"><p class="eyebrow">Nota da equipa</p><p class="note">${esc(f.notes)}</p></section>` : ""}
+    ${kv.length ? `<section class="reveal"><div class="idcard"><div class="stamp">${miniFish(110)}</div><p class="eyebrow">${X.idCard}</p><div class="kv">${kv.map(([k, v]) => `<span>${k}</span><div>${v}</div>`).join("")}</div></div></section>` : ""}
+    ${f.notes ? `<section class="reveal"><p class="eyebrow">${X.note}</p><p class="note">${esc(f.notes)}</p></section>` : ""}
   </main>
-  <footer><div class="fish">${miniFish(40)}</div>Estes peixes são cuidados todos os dias pela nossa equipa.<br>Informação atualizada a ${fdate(f.updatedAt)}.<br><a href="./#${esc(id)}">Equipa: abrir na app</a></footer>`;
+  <footer><div class="fish">${miniFish(40)}</div>${X.foot1}<br>${X.foot2(fdate(f.updatedAt))}<br><a href="./#${esc(id)}">${X.foot3}</a></footer>`;
   bindGallery(); reveal(); seen = true;
   if (cov && !heroFull[cov.id]) full(cov.id).then(d => { if (!d) return; heroFull[cov.id] = d; const bg = document.getElementById("herobg"); if (bg) { bg.style.backgroundImage = `url('${d}')`; bg.classList.remove("lo"); } });
 }
 
-if (!id || !TANKS.includes(id)) picker(id ? "Não encontrámos esse tanque. Escolha um:" : "Escolha um tanque para conhecer os peixes que lá vivem:");
+let EMPTY = false, LERR = null;
+function emptyHtml() { const X = TL(); out.innerHTML = `<div class="hero" style="height:62svh"><div class="nophoto">${fishSvg("fish")}</div><div class="tint"></div>${bubbles()}${TOP()}<div class="txt"><div class="wrap"><div class="kicker">${X.soon}</div><h1>${X.newH}</h1></div></div>${WAVE}</div><div class="wrap"><p class="lead" style="text-align:center;padding-top:20px">${X.noInfo}</p></div>`; }
+function draw() { if (!id || !TANKS.includes(id)) picker(id ? TL().notFound : TL().choose); else if (LERR) out.innerHTML = `<div class="wrap" style="padding-top:40px"><p class="empty">${TL().loadErr}<br><small>${esc(LERR)}</small></p></div>`; else if (EMPTY) emptyHtml(); else if (F) render(); }
+if (!id || !TANKS.includes(id)) draw();
 else {
   FB.onSnapshot(FB.doc(FB.db, "fichas/" + id), (s) => {
-    if (!s.exists()) { F = null; out.innerHTML = `<div class="hero" style="height:62svh"><div class="nophoto">${fishSvg("fish")}</div><div class="tint"></div>${bubbles()}${TOP()}<div class="txt"><div class="wrap"><div class="kicker">Em breve</div><h1>Novos habitantes</h1></div></div>${WAVE}</div><div class="wrap"><p class="lead" style="text-align:center;padding-top:20px">Ainda não há informação sobre este tanque. Volte em breve!</p></div>`; return; }
-    F = s.data(); render();
-  }, (e) => { out.innerHTML = `<div class="wrap" style="padding-top:40px"><p class="empty">Não foi possível carregar a ficha.<br><small>${esc(e && e.code || e)}</small></p></div>`; });
+    if (!s.exists()) { F = null; EMPTY = true; emptyHtml(); return; }
+    EMPTY = false; F = s.data(); render();
+  }, (e) => { LERR = String(e && e.code || e); draw(); });
   FB.onSnapshot(FB.query(FB.collection(FB.db, "fotos"), FB.where("tank", "==", id)), (s) => {
     PH = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.t || 0) - (a.t || 0));
     if (F) render();
