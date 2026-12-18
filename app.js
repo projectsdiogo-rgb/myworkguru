@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261218130030";
+var APP_VERSION="20261218134818";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1616,7 +1616,9 @@ function setLastFood(id,f){var m=lsGet(LASTFOOD_KEY)||{};m[id]=f;lsSet(LASTFOOD_
 function ensureDToday(){
   var k=todayKey();if(dTodayOn&&dTodayKey===k||!FB.db)return;
   dTodayOn=true;dTodayKey=k;
-  unsubs.push(FB.onSnapshot(FB.doc(FB.db,"diario/"+k),function(s){if(dTodayKey!==k)return;dToday=s.exists()?s.data():null;updateDBtn()},function(){}));
+  unsubs.push(FB.onSnapshot(FB.doc(FB.db,"diario/"+k),function(s){if(dTodayKey!==k)return;dToday=s.exists()?s.data():null;updateDBtn();if(dToday&&!readOnly)setTimeout(function(){try{fichaLive(k,dToday.r,dToday.al)}catch(e){}},1500)},function(){}));
+  /* fichas: recupera também os últimos dias (uma vez por sessão), para tanques sem registo hoje */
+  if(!readOnly)setTimeout(function(){[3,2,1].reduce(function(p,n){return p.then(function(){var dk=dayShift(k,-n);return FB.getDoc(FB.doc(FB.db,"diario/"+dk)).then(function(s){if(s.exists()){var d=s.data();fichaLive(dk,d.r,d.al)}}).catch(function(){})})},Promise.resolve())},2500);
 }
 var DIARY_ICON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16M8 14h3M8 17.5h6"/></svg>';
 function dBtnHtml(){var tot=dTanks().length,o=dCount(dToday,"oxy"),a=dCount(dToday,"al"),done=tot&&o>=tot&&a>=tot,left=Math.max(0,tot-o)+Math.max(0,tot-a);
