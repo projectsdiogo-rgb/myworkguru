@@ -249,12 +249,12 @@ function data_limpezas() {
 }
 function weekStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
 function data_tratamentos() {
-  const cols = [C("t", "Início", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("product", "Produto"), C("dose", "Dose"), C("water", "Água desligada (min)", { num: 0 }), C("state", "Estado"), C("notes", "Notas", { wrap: 1 })];
+  const cols = [C("t", "Início", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("product", "Produto"), C("dose", "Dose"), C("vol", "Volume de água (L)", { num: 0 }), C("qty", "Quantidade (mL)", { num: 1 }), C("water", "Água desligada (min)", { num: 0 }), C("state", "Estado"), C("notes", "Notas", { wrap: 1 })];
   const rows = [];
   Object.keys(S.tanks).forEach(id => {
     if (!tankOk(id)) return; const td = S.tanks[id];
     const all = (td.treatments || []).slice(); if (td.treat) all.push(Object.assign({ _active: 1 }, td.treat));
-    all.forEach(x => { if (!x.start || !inPeriod(x.start)) return; rows.push({ t: x.start, tank: id, sp: sp(id), product: x.product || "", dose: x.dose || "", water: x.waterMin || 0, state: x._active ? "Água desligada agora" : x.cancelled ? "Cancelado" : "Concluído", notes: x.notes || "" }); });
+    all.forEach(x => { if (!x.start || !inPeriod(x.start)) return; rows.push({ t: x.start, tank: id, sp: sp(id), product: x.product || "", dose: x.dose || "", vol: x.vol ?? null, qty: x.qty ?? null, water: x.waterMin || 0, state: x._active ? "Água desligada agora" : x.cancelled ? "Cancelado" : "Concluído", notes: x.notes || "" }); });
   });
   return { cols, rows };
 }

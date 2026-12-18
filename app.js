@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261218091851";
+var APP_VERSION="20261218094734";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -237,11 +237,11 @@ function startTreatment(ids,f){
   var done=mins&&start+mins*60000<=now; // tempo de paragem já passou: regista como concluído, sem temporizador
   ids.forEach(function(id){
     var td=tankData(id);td.treatments=td.treatments||[];
-    var t={product:f.product,dose:(f.dose||"").trim(),notes:(f.notes||"").trim(),start:start,waterMin:mins,waterUntil:mins?start+mins*60000:0,waterOnAt:0,endedAt:0};
-    if(mins&&!done){td.treat=t;logTo(td,"Tratamento iniciado: "+t.product+(t.dose?" ("+t.dose+")":"")+" · água desligada "+mins+" min"+quando)}
+    var vol=parseFloat(String(f.vol||"").replace(",",".")),qty=treatQty(f.dose,vol);var t={product:f.product,dose:(f.dose||"").trim(),vol:vol>0?vol:null,qty:qty!=null?Math.round(qty*10)/10:null,notes:(f.notes||"").trim(),start:start,waterMin:mins,waterUntil:mins?start+mins*60000:0,waterOnAt:0,endedAt:0};
+    if(mins&&!done){td.treat=t;logTo(td,"Tratamento iniciado: "+t.product+(t.dose?" ("+t.dose+(t.qty!=null?" · "+qtyTxt(t.qty)+" em "+nf(t.vol,0)+" L":"")+")":"")+" · água desligada "+mins+" min"+quando)}
     else{if(mins){t.waterOnAt=t.waterUntil;t.endedAt=t.waterUntil}else t.endedAt=start;
       td.treatments.push(t);td.treatments.sort(function(a,b){return a.start-b.start});
-      logTo(td,"Tratamento registado: "+t.product+(t.dose?" ("+t.dose+")":"")+(mins?" · água desligada "+mins+" min":"")+quando)}
+      logTo(td,"Tratamento registado: "+t.product+(t.dose?" ("+t.dose+(t.qty!=null?" · "+qtyTxt(t.qty)+" em "+nf(t.vol,0)+" L":"")+")":"")+(mins?" · água desligada "+mins+" min":"")+quando)}
     if(td.treatments.length>LIM.treatments)td.treatments=td.treatments.slice(-LIM.treatments);
     td.updatedAt=now;
   });
@@ -523,7 +523,7 @@ function renderPanel(){
      '</div>';
   var treatBox='<span class="lbl">Tratamento</span>';
   if(at){var late=isLate(at);
-    treatBox+='<div class="treatbox'+(late?' late':'')+'" data-lt="'+id+'"><div class="ct">'+esc(at.product)+(at.dose?' · '+esc(at.dose):'')+'</div>'+
+    treatBox+='<div class="treatbox'+(late?' late':'')+'" data-lt="'+id+'"><div class="ct">'+esc(at.product)+(at.dose?' · '+esc(at.dose):'')+(at.qty!=null?' · '+qtyTxt(at.qty):'')+'</div>'+
       '<div class="cm">Água desligada às '+hhmm(at.start)+' · ligar às <b>'+hhmm(at.waterUntil)+'</b></div>'+
       '<div class="countdown" data-cd="'+id+'" data-long="1">'+(late?'Atrasado '+fmtDur(at.waterUntil-Date.now()):fmtDur(at.waterUntil-Date.now()))+'</div>'+
       '<div class="row" style="flex-wrap:wrap;margin-top:6px"><button class="btn green" id="t-on" style="flex:1">Água ligada</button><button class="btn ghost" id="t-cancel">Cancelar</button></div>'+
@@ -608,7 +608,12 @@ function saveDraft(silent){
 
 /* ================= Janela "Novo tratamento" ================= */
 var tform=null;
-function openTreatModal(ids){unlockAudio();tform={ids:ids,product:"",dose:"",water:0,notes:"",other:false,more:false,start:Date.now()};renderTreatModal()}
+/* Dose em ppm (= mL por 1000 L) × volume de água → quantidade de produto */
+function ppmOf(d){var m=String(d||"").replace(",",".").match(/(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):null}
+function treatQty(dose,vol){var p=ppmOf(dose),v=parseFloat(String(vol==null?"":vol).replace(",","."));return p!=null&&v>0?p*v/1000:null}
+function qtyTxt(q){return q==null?"":(q>=1000?nf(q/1000,q>=10000?1:2)+" L":nf(q,q<10?1:0)+" mL")}
+function lastTreatVol(id){var d=peek(id),A=(d.treatments||[]).concat(d.treat?[d.treat]:[]).filter(function(t){return t.vol>0}).sort(function(a,b){return b.start-a.start});return A.length?A[0].vol:null}
+function openTreatModal(ids){unlockAudio();tform={ids:ids,product:"",dose:"",vol:ids.length===1&&lastTreatVol(ids[0])||"",water:0,notes:"",other:false,more:false,start:Date.now()};renderTreatModal()}
 function tPast(){return tform.start&&Date.now()-tform.start>5*60000}
 function tDone(){var w=+tform.water||0;return w>0&&tform.start+w*60000<=Date.now()}
 function closeTreatModal(){tform=null;var m=$("tmodal");if(m)m.remove()}
@@ -617,6 +622,9 @@ function hintText(){var w=+tform.water||0;
   if(tDone())return "O tratamento foi em "+fmt(tform.start)+": como o tempo de paragem ("+w+" min) já passou, fica registado como concluído, sem temporizador.";
   if(w>0)return (tPast()?"Início em "+fmt(tform.start)+". ":"")+"Arranca um temporizador até às "+hhmm(tform.start+w*60000)+" e avisa quando for para voltar a ligar a água.";
   return "Sem paragem de água: o tratamento fica só registado no histórico"+(tPast()?" com a data "+fmt(tform.start):"")+".";}
+function qtyHTML(){var q=treatQty(tform.dose,tform.vol),n=tform.ids.length;
+  if(q==null)return '<span>Quantidade de produto</span><b class="muted">—</b><small>Indique a dose (ppm) e o volume de água: 1 ppm = 1 mL por 1000 L</small>';
+  return '<span>Quantidade a usar'+(n>1?' por tanque':'')+'</span><b>'+qtyTxt(q)+'</b><small>'+nf(ppmOf(tform.dose),ppmOf(tform.dose)%1?1:0)+' ppm × '+nf(+String(tform.vol).replace(",","."),0)+' L ÷ 1000'+(n>1?' · total '+n+' tanques: '+qtyTxt(q*n):'')+' · em pó: o mesmo valor em g</small>'}
 function canStart(){return !!(tform.product&&tform.ids.length)&&!(tform.start>Date.now()+60000)}
 function startLabel(){var w=+tform.water||0,n=tform.ids.length;return(w>0&&!tDone()?"Iniciar e parar água":"Registar tratamento")+(n>1?" ("+n+" tanques)":"")}
 function pickerHTML(){
@@ -636,19 +644,21 @@ function renderTreatModal(){
    '<div class="formgrid">'+
      (f.other?'<div class="field full"><label class="lbl" for="t-name">Nome do produto</label><input id="t-name" maxlength="40" placeholder="Ex.: Sal, Cloramina-T…" value="'+esc(f.product||"")+'"></div>':'')+
      '<div class="field full"><label class="lbl" for="t-when">Data e hora do tratamento</label><input id="t-when" type="datetime-local" value="'+localDT(f.start||Date.now())+'" max="'+localDT(Date.now()+60000)+'"></div>'+
-     '<div class="field"><label class="lbl" for="t-dose">Dose</label><input id="t-dose" maxlength="40" placeholder="Ex.: 150 ppm" value="'+esc(f.dose||"")+'"></div>'+
+     '<div class="field"><label class="lbl" for="t-dose">Dose</label><input id="t-dose" maxlength="40" placeholder="Ex.: 100 ppm" value="'+esc(f.dose||"")+'"></div>'+
+     '<div class="field"><label class="lbl" for="t-vol">Volume de água <small>(L'+(f.ids.length>1?', por tanque':'')+')</small></label><input id="t-vol" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1000" value="'+esc(String(f.vol||"").replace(".",","))+'"></div>'+
+     '<div class="field full"><div class="tqty" id="t-qty">'+qtyHTML()+'</div></div>'+
      '<div class="field"><label class="lbl" for="t-water">Parar água (min)</label><input id="t-water" type="number" inputmode="numeric" min="0" max="1440" value="'+w+'"></div>'+
      '<div class="field full"><label class="lbl" for="t-notes">Notas</label><input id="t-notes" maxlength="120" placeholder="Opcional" value="'+esc(f.notes||"")+'"></div>'+
    '</div>'+pickerHTML()+'<p class="hint" id="t-hint">'+hintText()+'</p>'+
    '<div class="row"><button class="btn purple" id="t-start" style="flex:1"'+(canStart()?'':' disabled')+'>'+startLabel()+'</button><button class="btn ghost" id="t-x">Cancelar</button></div></div>';
   if(st)m.querySelector(".tm-sheet").scrollTop=st;
   var q=$;
-  function readForm(){if(q("t-when")&&q("t-when").value){var dd=new Date(q("t-when").value);if(!isNaN(dd))tform.start=dd.getTime()}if(q("t-dose"))tform.dose=q("t-dose").value;if(q("t-water"))tform.water=q("t-water").value;if(q("t-notes"))tform.notes=q("t-notes").value;if(q("t-name"))tform.product=q("t-name").value.trim()}
-  function upd(){readForm();q("t-hint").textContent=hintText();var s=q("t-start");s.textContent=startLabel();s.disabled=!canStart()}
+  function readForm(){if(q("t-when")&&q("t-when").value){var dd=new Date(q("t-when").value);if(!isNaN(dd))tform.start=dd.getTime()}if(q("t-dose"))tform.dose=q("t-dose").value;if(q("t-vol"))tform.vol=q("t-vol").value;if(q("t-water"))tform.water=q("t-water").value;if(q("t-notes"))tform.notes=q("t-notes").value;if(q("t-name"))tform.product=q("t-name").value.trim()}
+  function upd(){readForm();q("t-hint").textContent=hintText();if(q("t-qty"))q("t-qty").innerHTML=qtyHTML();var s=q("t-start");s.textContent=startLabel();s.disabled=!canStart()}
   m.querySelector(".tm-back").onclick=closeTreatModal;q("tm-x").onclick=closeTreatModal;q("t-x").onclick=closeTreatModal;
   m.querySelectorAll(".pchip[data-p]").forEach(function(b){b.onclick=function(){readForm();var p=products()[+b.dataset.p];tform.product=p.name;tform.water=p.water;tform.other=false;renderTreatModal()}});
   q("p-other").onclick=function(){readForm();tform.other=true;tform.product="";tform.water=0;renderTreatModal();setTimeout(function(){q("t-name")&&q("t-name").focus()},0)};
-  ["t-dose","t-water","t-notes","t-name","t-when"].forEach(function(x){if(q(x)){q(x).oninput=upd;q(x).onchange=upd}});
+  ["t-dose","t-vol","t-water","t-notes","t-name","t-when"].forEach(function(x){if(q(x)){q(x).oninput=upd;q(x).onchange=upd}});
   if(q("t-more"))q("t-more").onclick=function(){readForm();tform.more=true;renderTreatModal()};
   m.querySelectorAll("[data-tp]").forEach(function(b){b.onclick=function(){readForm();var id=b.dataset.tp,i=tform.ids.indexOf(id);if(i>=0)tform.ids.splice(i,1);else tform.ids.push(id);renderTreatModal()}});
   m.querySelectorAll("[data-all],[data-none]").forEach(function(b){b.onclick=function(){readForm();var g=b.dataset.all||b.dataset.none;
@@ -676,7 +686,7 @@ function renderActive(){
   va.innerHTML='<div class="section-title big" style="color:var(--treat)">Água desligada<span>'+L.length+'</span></div><div class="tgrid">'+Object.keys(groups).map(function(k){
     var arr=groups[k],t=arr[0].t,late=isLate(t),ids=arr.map(function(x){return x.id});
     return '<div class="tcard'+(late?' late':'')+'" data-lt="'+ids[0]+'" data-rr="1"><div class="tc-h"><span class="tc-tank">'+ids.map(function(i){return esc(BYID[i].label)}).join(", ")+'</span></div>'+
-      '<div class="tc-prod">'+esc(t.product)+(t.dose?' · '+esc(t.dose):'')+'</div>'+
+      '<div class="tc-prod">'+esc(t.product)+(t.dose?' · '+esc(t.dose):'')+(t.qty!=null?' · '+qtyTxt(t.qty):'')+'</div>'+
       '<div class="countdown" data-cd="'+ids[0]+'" data-long="1">'+(late?'Atrasado '+fmtDur(t.waterUntil-Date.now()):fmtDur(t.waterUntil-Date.now()))+'</div>'+
       '<div class="cm">Água desligada às '+hhmm(t.start)+' · ligar às <b>'+hhmm(t.waterUntil)+'</b> ('+t.waterMin+' min)</div>'+(t.notes?'<div class="cm">'+esc(t.notes)+'</div>':'')+
       '<div class="row"><button class="btn green" data-on="'+ids.join(",")+'" style="flex:1">'+(ids.length>1?'Água ligada em todos':'Água ligada')+'</button></div>'+
@@ -710,7 +720,7 @@ function viewTreat(){
     html+='<div class="fchips"><button class="chip'+(hFilter?'':' on')+'" data-hf="">Todos</button>'+Object.keys(prods).sort().map(function(p){return '<button class="chip'+(hFilter===p?' on':'')+'" data-hf="'+esc(p)+'">'+esc(p)+'</button>'}).join("")+'</div>'+
      '<table class="htable"><thead><tr><th>Data</th><th>Tanque</th><th>Produto</th><th class="hide-m">Água</th></tr></thead><tbody>'+
      hf.slice(0,80).map(function(h){var x=h.t,late=x.waterOnAt&&x.waterUntil?Math.round((x.waterOnAt-x.waterUntil)/60000):0;
-       return '<tr><td>'+fmtShort(x.start)+'</td><td class="tk">'+esc(BYID[h.id].label)+'</td><td>'+esc(x.product)+(x.dose?'<div class="sub">'+esc(x.dose)+'</div>':'')+(x.notes?'<div class="sub">'+esc(x.notes)+'</div>':'')+'</td><td class="hide-m">'+(x.waterMin?x.waterMin+' min'+(x.waterOnAt?'<div class="sub">ligada '+hhmm(x.waterOnAt)+(late>1?' (+'+late+' min)':'')+'</div>':''):'—')+'</td></tr>'}).join("")+'</tbody></table>';
+       return '<tr><td>'+fmtShort(x.start)+'</td><td class="tk">'+esc(BYID[h.id].label)+'</td><td>'+esc(x.product)+(x.dose?'<div class="sub">'+esc(x.dose)+(x.qty!=null?' · '+qtyTxt(x.qty)+' em '+nf(x.vol,0)+' L':'')+'</div>':'')+(x.notes?'<div class="sub">'+esc(x.notes)+'</div>':'')+'</td><td class="hide-m">'+(x.waterMin?x.waterMin+' min'+(x.waterOnAt?'<div class="sub">ligada '+hhmm(x.waterOnAt)+(late>1?' (+'+late+' min)':'')+'</div>':''):'—')+'</td></tr>'}).join("")+'</tbody></table>';
   }else html+='<p class="empty">Ainda não há tratamentos registados.</p>';
   html+='</details>';
   html+='<div class="section-title">Produtos</div><p class="hint" style="margin-top:-4px">Minutos de paragem de água propostos por defeito.</p><div class="fchips">'+
