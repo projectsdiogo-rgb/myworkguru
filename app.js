@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261218142622";
+var APP_VERSION="20261218143355";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -86,6 +86,7 @@ function entities(){
   Object.keys(state.tanks).forEach(function(id){E["tanks/"+id]=state.tanks[id]});
   Object.keys(state.fichas||{}).forEach(function(id){E["fichas/"+id]=state.fichas[id]});
   if(state.products)E["meta/products"]={list:state.products};
+  if(state.params)E["meta/params"]=state.params;
   (state.feeds||[]).forEach(function(f){E["feeds/"+f.id]=f});
   (state.feedMoves||[]).forEach(function(m){if(!m.id)m.id=newId("m");E["feedMoves/"+m.id]=m});
   (state.transfers||[]).forEach(function(x){if(!x.id)x.id=newId("x");E["transfers/"+x.id]=x});
@@ -120,7 +121,7 @@ function applyTo(s,k,d){
   var i=k.indexOf("/"),coll=k.slice(0,i),id=k.slice(i+1);
   if(coll==="tanks"){if(d)s.tanks[id]=d;else delete s.tanks[id];return}
   if(coll==="fichas"){if(!s.fichas)s.fichas={};if(d)s.fichas[id]=d;else delete s.fichas[id];return}
-  if(coll==="meta"){if(id==="products")s.products=d?d.list:null;return}
+  if(coll==="meta"){if(id==="products")s.products=d?d.list:null;else if(id==="params"){s.params=d||null;if(typeof fichaCatchUp==="function")setTimeout(fichaCatchUp,0)}return}
   var arr=s[coll];if(!arr)return;
   var j=arr.findIndex(function(x){return x.id===id});
   if(d){d.id=id;if(j>=0)arr[j]=d;else arr.push(d)}else if(j>=0)arr.splice(j,1);
@@ -1532,7 +1533,7 @@ function openFicha(id){
       if(lv.feed){var g=0;Object.keys(lv.feed).forEach(function(x){g+=lv.feed[x]});p.push(fmtNum(g)+" g de alimento ("+dd(lv.feedD)+")")}
       return '<p class="hint" style="margin:0 0 8px">'+(p.length?'<b>Dos registos diários (é isto que aparece na ficha):</b> '+p.join(" · ")+'. Os campos abaixo só são usados se não houver registo diário.':'A temperatura, o oxigénio e a refeição vêm sozinhos dos <b>registos diários</b>; os campos abaixo só são usados enquanto não houver registos.')+'</p>'})()+'<div class="formgrid">'+
     '<div class="field"><label class="lbl" for="fi-temp">Temperatura (°C)</label><input id="fi-temp" type="number" inputmode="decimal" step="0.1" value="'+(f.temp!=null?f.temp:"")+'"></div>'+
-    '<div class="field"><label class="lbl" for="fi-sal">Salinidade (‰)</label><input id="fi-sal" type="number" inputmode="decimal" step="0.1" value="'+(f.sal!=null?f.sal:"")+'"></div>'+
+    '<div class="field"><label class="lbl" for="fi-sal">Salinidade (‰)'+(salParam()?' <small>· geral: '+fmtNum(salParam().sal)+'</small>':'')+'</label><input id="fi-sal" type="number" inputmode="decimal" step="0.1" placeholder="'+(salParam()?'Usa o valor geral':'')+'" value="'+(f.sal!=null&&!salParam()?f.sal:"")+'"></div>'+
     '<div class="field"><label class="lbl" for="fi-o2">Oxigénio (mg/L)</label><input id="fi-o2" type="number" inputmode="decimal" step="0.1" value="'+(f.o2!=null?f.o2:"")+'"></div>'+
     '<div class="field"><label class="lbl" for="fi-feed">Alimentação</label><input id="fi-feed" maxlength="60" placeholder="Ex.: ração 2 mm, 3×/dia" value="'+v(f.feed)+'"></div>'+
    '</div>'+
@@ -1626,7 +1627,7 @@ function ensureDToday(){
 var DCACHE={},fcuT=null;
 /* Passa os registos diários em memória para as fichas — só quando os dados (fichas) e o papel do utilizador já estão carregados */
 function fichaCatchUp(){clearTimeout(fcuT);fcuT=setTimeout(function(){if(!dataReady||readOnly||!me){fcuT=setTimeout(fichaCatchUp,2000);return}
-  Object.keys(DCACHE).sort().forEach(function(dk){var d=DCACHE[dk];try{fichaLive(dk,d.r,d.al)}catch(e){}})},400)}
+  Object.keys(DCACHE).sort().forEach(function(dk){var d=DCACHE[dk];try{fichaLive(dk,d.r,d.al)}catch(e){}});try{fichaSal()}catch(e){}},400)}
 var DIARY_ICON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16M8 14h3M8 17.5h6"/></svg>';
 function dBtnHtml(){var tot=dTanks().length,o=dCount(dToday,"oxy"),a=dCount(dToday,"al"),done=tot&&o>=tot&&a>=tot,left=Math.max(0,tot-o)+Math.max(0,tot-a);
   return '<button class="dhandle'+(done?' done':'')+'" id="d-open" title="Registos diários — Oxigénio '+o+'/'+tot+' · Alimentação '+a+'/'+tot+'" aria-label="Abrir registos diários">'+DIARY_ICON+
@@ -1674,7 +1675,7 @@ function renderDiaryBody(){
   var T=dTanks();
   if(!T.length){B.innerHTML='<p class="empty">Não há tanques com peixe.</p>';return}
   if(dMode==="oxy"){
-    B.innerHTML='<p class="hint dr-hint">Grava sozinho ao passar ao campo seguinte. A cinzento: valor do dia anterior.</p>'+
+    B.innerHTML=salBarHTML()+'<p class="hint dr-hint">Grava sozinho ao passar ao campo seguinte. A cinzento: valor do dia anterior.</p>'+
       '<div class="oxy-head"><span>Tanque</span>'+OXY_F.map(function(f){return '<span>'+f.label+' <small>'+f.unit+'</small></span>'}).join("")+'<span></span></div>'+
       T.map(function(t){var sp=peek(t.id).species||"";
         return '<div class="oxy-row" data-ot="'+t.id+'"><div class="oxy-t"><b>'+esc(t.label)+'</b>'+(sp?'<small>'+esc(sp)+'</small>':'')+'</div>'+
@@ -1686,7 +1687,7 @@ function renderDiaryBody(){
         return '<div class="al-row" data-ot="'+t.id+'"><div class="oxy-t"><b>'+esc(t.label)+'</b>'+(sp?'<small>'+esc(sp)+'</small>':'')+'</div><div class="al-lines"></div><span class="oxy-ok"></span></div>'}).join("");
     var fb=$("d-foods");if(fb)fb.onclick=editFoods;
   }
-  fillDiary(true);bindDiaryInputs();
+  fillDiary(true);bindDiaryInputs();bindSalBar();
 }
 function foodOptions(sel){var L=foodsList();if(sel&&L.indexOf(sel)<0)L=[sel].concat(L);
   return '<option value=""'+(sel?'':' selected')+'>Alimento…</option>'+L.map(function(f){return '<option'+(f===sel?' selected':'')+'>'+esc(f)+'</option>'}).join("")}
@@ -1740,6 +1741,28 @@ function fichaLive(dk,R,AL){if(readOnly||!state.fichas)return;var ch=false;
     var it={};Object.keys(x.items).forEach(function(k){var g=num0(x.items[k]);if(g>0)it[k]=g});if(!Object.keys(it).length)return;
     if(!lv.feedD||dk>=lv.feedD){lv.feed=it;lv.feedD=dk;ch=true}});
   if(ch)persist()}
+/* Salinidade: parâmetro geral (igual em todos os tanques), medido de vez em quando */
+function salParam(){return state.params&&state.params.sal!=null?state.params:null}
+function fichaSal(){var P=salParam();if(!P||readOnly||!state.fichas)return;var ch=false;
+  Object.keys(state.fichas).forEach(function(id){var f=state.fichas[id];if(!f)return;var lv=f.live=f.live||{};if(lv.sal!==P.sal||lv.salD!==P.salD){lv.sal=P.sal;lv.salD=P.salD;ch=true}});
+  if(ch)persist()}
+function salBarHTML(){var P=salParam();
+  return '<div class="salbar"><div class="sb-i"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg></div><div class="sb-t"><span>Salinidade <small>· todos os tanques</small></span>'+
+    (P?'<b>'+fmtNum(P.sal)+' ‰</b><small>medida a '+P.salD.slice(8,10)+'/'+P.salD.slice(5,7)+'/'+P.salD.slice(0,4)+(P.by?' · '+esc(P.by):'')+'</small>':'<b class="muted">—</b><small>ainda sem medição</small>')+'</div>'+
+    (readOnly?'':'<button class="btn ghost sm" id="sal-ed">'+(P?'Alterar':'Registar')+'</button>')+'</div>'}
+function openSalEdit(){var P=salParam();
+  openSheet("Salinidade","Valor geral, igual para todos os tanques. Passa também para as fichas.",
+    '<div class="formgrid"><div class="field"><label class="lbl" for="sal-v">Salinidade (‰)</label><input id="sal-v" inputmode="decimal" autocomplete="off" placeholder="Ex.: 36" value="'+(P?fmtNum(P.sal):"")+'"></div>'+
+    '<div class="field"><label class="lbl" for="sal-d">Data da medição</label><input id="sal-d" type="date" max="'+todayKey()+'" value="'+todayKey()+'"></div></div>'+
+    (P&&P.hist&&P.hist.length>1?'<details class="histd"><summary>Medições anteriores ('+(P.hist.length-1)+')</summary><table class="htable"><tbody>'+P.hist.slice(0,-1).reverse().map(function(h){return '<tr><td>'+h.d.slice(8,10)+'/'+h.d.slice(5,7)+'/'+h.d.slice(0,4)+'</td><td style="text-align:right"><b>'+fmtNum(h.v)+' ‰</b></td><td class="sub" style="text-align:right">'+esc(h.by||"")+'</td></tr>'}).join("")+'</tbody></table></details>':'')+
+    '<div class="row" style="margin-top:12px"><button class="btn" id="sal-ok" style="flex:1">Guardar</button><button class="btn ghost" data-x>Cancelar</button></div>',function(){
+      setTimeout(function(){$("sal-v").focus()},50);
+      $("sal-ok").onclick=function(){var v=parseFloat(String($("sal-v").value).replace(",",".")),d=$("sal-d").value||todayKey();
+        if(!(v>=0&&v<=60)){$("sal-v").focus();toast("Indique a salinidade em ‰ (0 a 60)");return}
+        var old=state.params||{},H=(old.hist||[]).slice();H.push({v:v,d:d,by:me?me.name:"",t:Date.now()});H.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.t-b.t});
+        var last=H[H.length-1];state.params=Object.assign({},old,{sal:last.v,salD:last.d,by:last.by,t:Date.now(),hist:H.slice(-30)});
+        closeSheet();fichaSal();persist("Salinidade: "+fmtNum(v)+" ‰ (todos os tanques e fichas)");var sb=document.querySelector(".salbar");if(sb){sb.outerHTML=salBarHTML();bindSalBar()}}})}
+function bindSalBar(){var b=$("sal-ed");if(b)b.onclick=openSalEdit}
 function canEditDay(){if(readOnly){toast("Só leitura — não tem permissão para alterar");return false}return true}
 function writeDay(row,upd,label){
   setSave("saving","A guardar…");

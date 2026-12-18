@@ -531,6 +531,7 @@ function homeHtml(f, shape, info) {
   const lv = f.live || {}, spn = (f.species || "").toLowerCase();
   if (lv.temp != null) f = Object.assign({}, f, { temp: lv.temp });
   if (lv.o2 != null) f = Object.assign({}, f, { o2: lv.o2 });
+  if (lv.sal != null) f = Object.assign({}, f, { sal: lv.sal });
   const when = (d, w) => { if (!d) return ""; const t = dkey(new Date()), y = dkey(new Date(Date.now() - 864e5)); return `<span class="mwhen">${w || "medido"} ${d === t ? "hoje" : d === y ? "ontem" : "a " + d.slice(8, 10) + "/" + d.slice(5, 7)}</span>`; };
   const c = [];
   if (has(f.temp)) {
@@ -546,7 +547,7 @@ function homeHtml(f, shape, info) {
       <div class="mv">${num(o)}<small>mg/L</small></div><div class="msr">${when(lv.o2D)}</div>
       ${gauge(o, 3, 10, "pouco", "muito", "o")}</div>`);
   }
-  if (has(f.sal)) c.push(`<div class="mt wide"><div class="mh">${I.salt}<span>Salinidade</span></div><div class="mrow"><div class="mv">${num(f.sal)}<small>‰</small></div><p>${salText(f.sal)}</p></div></div>`);
+  if (has(f.sal)) c.push(`<div class="mt wide"><div class="mh">${I.salt}<span>Salinidade</span></div><div class="mrow"><div class="mv">${num(f.sal)}<small>‰</small></div><div><p>${salText(f.sal)}</p>${lv.salD ? `<div class="msr" style="margin-top:6px">${when(lv.salD, "medida")}</div>` : ""}</div></div></div>`);
   if (!c.length && !f.feed && !(lv.feed)) return "";
   return `<section class="reveal"><div class="home"><p class="eyebrow">A casa deles</p><h2>Como é a água deste tanque</h2>${tankIllu(shape)}
     <div class="metrics">${c.join("")}</div>
