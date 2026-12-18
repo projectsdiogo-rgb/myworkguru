@@ -41,8 +41,8 @@ body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-seri
 .cue svg{animation:bob 1.6s ease-in-out infinite}@keyframes bob{50%{transform:translateY(5px)}}
 .hero .wave{position:absolute;left:0;bottom:-1px;z-index:2;color:var(--bg);height:60px;width:200%;animation:wave 14s linear infinite}
 @keyframes wave{to{transform:translateX(-50%)}}
-.hero .nophoto{position:absolute;right:-6px;top:15%;width:84%;max-width:440px;z-index:1;filter:drop-shadow(0 20px 40px rgba(0,0,0,.3));animation:swim 6s ease-in-out infinite}
-.hero .nophoto svg{width:100%;height:auto}
+.hero .nophoto{position:absolute;right:5%;top:15%;width:90%;max-width:440px;z-index:1;filter:drop-shadow(0 20px 40px rgba(0,0,0,.3));animation:swim 6s ease-in-out infinite}
+.hero .nophoto svg,.hero .nophoto img{width:100%;height:auto;display:block}
 @keyframes swim{50%{transform:translate(-12px,8px) rotate(-2deg)}}
 
 /* ===== SECÇÕES ===== */
@@ -70,7 +70,7 @@ h2{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:30px;line-height
 
 .who{background:var(--card);border-radius:26px;padding:22px 20px;border:1px solid var(--line)}
 .who .illu{width:100%;max-width:400px;margin:-2px auto 10px;animation:swim 7s ease-in-out infinite}
-.who .illu svg{width:100%;height:auto;display:block}
+.who .illu svg,.who .illu img{width:100%;height:auto;display:block}
 .facts{display:grid;gap:10px;margin-top:18px}
 .fact{display:flex;gap:12px;align-items:flex-start;background:var(--foam);border-radius:18px;padding:13px 14px}
 .fact .fi{flex:none;width:34px;height:34px;border-radius:50%;background:var(--sun);color:#3a2300;display:grid;place-items:center;font-weight:800;font-family:Fraunces,Georgia,serif;font-size:18px}
@@ -213,7 +213,7 @@ const TX = {
     daysU: "dias", inTank: "neste tanque", arrived: (d, o) => `Chegaram a <b>${d}</b>${o ? ", vindos de " + o : ""}.`,
     kv: ["Nome comum", "Nome científico", "Lote", "Origem", "Nascimento", "Entrada no tanque"],
     meet: "Conheça", more: "Descobrir mais", who: "Quem é?", didYou: "Sabia que…", idCard: "Bilhete de identidade", note: "Nota da equipa",
-    foot1: "Estes peixes são cuidados todos os dias pela nossa equipa.", foot2: d => `Informação atualizada a ${d}.`, foot3: "Equipa: abrir na app",
+    foot1: "Estes peixes são cuidados todos os dias pela nossa equipa.", foot2: d => `Informação atualizada a ${d}.`, foot3: "Equipa: abrir na app", credit: "Ilustração da espécie: © FAO",
     soon: "Em breve", newH: "Novos habitantes", noInfo: "Ainda não há informação sobre este tanque. Volte em breve!", loadErr: "Não foi possível carregar a ficha.", close: "Fechar"
   },
   en: {
@@ -243,7 +243,7 @@ const TX = {
     daysU: "days", inTank: "in this tank", arrived: (d, o) => `Arrived on <b>${d}</b>${o ? ", from " + o : ""}.`,
     kv: ["Common name", "Scientific name", "Batch", "Origin", "Hatched", "Arrived in tank"],
     meet: "Meet the", more: "Find out more", who: "Who is it?", didYou: "Did you know…", idCard: "Identity card", note: "Note from the team",
-    foot1: "These fish are cared for every day by our team.", foot2: d => `Information updated on ${d}.`, foot3: "Team: open in the app",
+    foot1: "These fish are cared for every day by our team.", foot2: d => `Information updated on ${d}.`, foot3: "Team: open in the app", credit: "Species illustration: © FAO",
     soon: "Coming soon", newH: "New residents", noInfo: "There is no information about this tank yet. Come back soon!", loadErr: "The page could not be loaded.", close: "Close"
   },
   fr: {
@@ -273,7 +273,7 @@ const TX = {
     daysU: "jours", inTank: "dans ce bassin", arrived: (d, o) => `Arrivés le <b>${d}</b>${o ? ", en provenance de " + o : ""}.`,
     kv: ["Nom commun", "Nom scientifique", "Lot", "Origine", "Naissance", "Arrivée dans le bassin"],
     meet: "Découvrez", more: "En savoir plus", who: "Qui est-ce ?", didYou: "Le saviez-vous…", idCard: "Carte d’identité", note: "Note de l’équipe",
-    foot1: "Ces poissons sont soignés chaque jour par notre équipe.", foot2: d => `Informations mises à jour le ${d}.`, foot3: "Équipe : ouvrir dans l’application",
+    foot1: "Ces poissons sont soignés chaque jour par notre équipe.", foot2: d => `Informations mises à jour le ${d}.`, foot3: "Équipe : ouvrir dans l’application", credit: "Illustration de l’espèce : © FAO",
     soon: "Bientôt", newH: "Nouveaux habitants", noInfo: "Il n’y a pas encore d’informations sur ce bassin. Revenez bientôt !", loadErr: "Impossible de charger la fiche.", close: "Fermer"
   }
 };
@@ -567,6 +567,10 @@ function soleSvg() {
   <g transform="translate(${X0 + 37} ${CY - 10})"><ellipse rx="4.8" ry="4.3" fill="#1a1209" opacity=".35" filter="url(#${u}sf)"/><ellipse rx="3.9" ry="3.4" fill="#a8925f"/><ellipse cx=".3" rx="2.3" ry="2.1" fill="#07050a"/><ellipse cx="-.9" cy="-1.2" rx=".8" ry=".5" fill="#fff" opacity=".7"/></g>
 </svg>`;
 }
+/* Ilustrações em imagem (quando existem) — com crédito; senão usa o desenho SVG */
+const SP_IMG = { sparus: "img/species/sparus.webp", epinephelus: "img/species/epinephelus.webp" };
+let ART_CREDIT = false;
+function speciesArt(shape, sp) { if (SP_IMG[sp]) { ART_CREDIT = true; return `<img class="art" src="${SP_IMG[sp]}" alt="" decoding="async">`; } return fishSvg(shape, sp); }
 function fishSvg(shape, sp) {
   if (shape === "flat" || sp === "solea") return soleSvg();
   return roundFish(sp || (shape === "grouper" ? "epinephelus" : "sparus"));
@@ -740,7 +744,7 @@ function reveal(now) {
 const cover = () => F && ((F.cover && PH.find(p => p.id === F.cover)) || PH.find(p => p.cat === "especie")) || null;
 
 function render() {
-  const f = F, info = spInfo(f), X = TL(), name = (LANG !== "pt" && info.tname) || f.species || X.noSp;
+  ART_CREDIT = false; const f = F, info = spInfo(f), X = TL(), name = (LANG !== "pt" && info.tname) || f.species || X.noSp;
   document.title = `${name} · ${X.tank} ${id}`;
   const P = (f.pesagens || []).slice().sort((a, b) => b.t - a.t), w = P[0], cov = cover();
   const tags = [age(f.birth) && X.yrsOld(age(f.birth)), f.count && X.nFish(num(f.count, 0))].filter(Boolean);
@@ -757,7 +761,7 @@ function render() {
 
   out.innerHTML = `
   <header class="hero">
-    ${cov ? `<div class="ph${heroFull[cov.id] ? "" : " lo"}" id="herobg" style="background-image:url('${heroFull[cov.id] || cov.thumb}')"></div>` : `<div class="nophoto">${fishSvg(info.shape, info.sp)}</div>`}
+    ${cov ? `<div class="ph${heroFull[cov.id] ? "" : " lo"}" id="herobg" style="background-image:url('${heroFull[cov.id] || cov.thumb}')"></div>` : `<div class="nophoto">${speciesArt(info.shape, info.sp)}</div>`}
     <div class="tint"></div><div class="rays"></div>${bubbles()}${TOP()}
     <div class="txt"><div class="wrap">
       <div class="kicker">${X.meet}</div>
@@ -770,7 +774,7 @@ function render() {
   <main class="wrap" id="c">
     ${nums.length ? `<div class="nums">${nums.join("")}</div>` : ""}
     ${f.about || facts ? `<section class="reveal"><div class="who"><p class="eyebrow">${X.who}</p><h2>${esc(name)}</h2>
-      <div class="illu">${fishSvg(info.shape, info.sp)}</div>
+      <div class="illu">${speciesArt(info.shape, info.sp)}</div>
       ${f.about ? `<p class="lead">${esc(f.about)}</p>` : ""}
       ${facts ? `<div class="facts"><p class="eyebrow" style="margin:4px 0 0">${X.didYou}</p>${facts}</div>` : ""}</div></section>` : ""}
     ${P.length ? growthHtml(P) : ""}
@@ -779,7 +783,7 @@ function render() {
     ${kv.length ? `<section class="reveal"><div class="idcard"><div class="stamp">${miniFish(110)}</div><p class="eyebrow">${X.idCard}</p><div class="kv">${kv.map(([k, v]) => `<span>${k}</span><div>${v}</div>`).join("")}</div></div></section>` : ""}
     ${f.notes ? `<section class="reveal"><p class="eyebrow">${X.note}</p><p class="note">${esc(f.notes)}</p></section>` : ""}
   </main>
-  <footer><div class="fish">${miniFish(40)}</div>${X.foot1}<br>${X.foot2(fdate(f.updatedAt))}<br><a href="./#${esc(id)}">${X.foot3}</a></footer>`;
+  <footer><div class="fish">${miniFish(40)}</div>${X.foot1}<br>${ART_CREDIT ? X.credit + "<br>" : ""}${X.foot2(fdate(f.updatedAt))}<br><a href="./#${esc(id)}">${X.foot3}</a></footer>`;
   bindGallery(); reveal(); seen = true;
   if (cov && !heroFull[cov.id]) full(cov.id).then(d => { if (!d) return; heroFull[cov.id] = d; const bg = document.getElementById("herobg"); if (bg) { bg.style.backgroundImage = `url('${d}')`; bg.classList.remove("lo"); } });
 }
