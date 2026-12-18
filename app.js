@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261218143355";
+var APP_VERSION="20261218143942";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1538,7 +1538,7 @@ function openFicha(id){
     '<div class="field"><label class="lbl" for="fi-feed">Alimentação</label><input id="fi-feed" maxlength="60" placeholder="Ex.: ração 2 mm, 3×/dia" value="'+v(f.feed)+'"></div>'+
    '</div>'+
    '<div class="field"><label class="lbl" for="fi-notes">Notas (visíveis na ficha)</label><textarea id="fi-notes" maxlength="400" style="min-height:60px">'+v(f.notes)+'</textarea></div>'+
-   '<div class="row" style="margin-bottom:18px"><button class="btn" id="fi-save" style="flex:1">Guardar ficha</button><a class="btn ghost" style="text-decoration:none" href="'+esc(fichaUrl(id))+'" target="_blank" rel="noopener">Ver pública</a></div>'+
+   '<div class="row" style="margin-bottom:18px"><button class="btn" id="fi-save" style="flex:1">Guardar ficha</button><a class="btn ghost" style="text-decoration:none" href="'+esc(fichaUrl(id)+"&v="+APP_VERSION)+'" target="_blank" rel="noopener">Ver pública</a></div>'+
    '<div class="fsec">Fotografias</div>'+
    '<div class="wform up-form"><div class="pchips" id="fi-cats">'+PHOTO_CATS.map(function(c){return '<button class="pchip'+(photoCat===c.k?' on':'')+'" data-pc="'+c.k+'">'+c.label+'</button>'}).join("")+'</div>'+
      '<div class="formgrid"><div class="field"><label class="lbl" for="fi-pcap">Legenda (opcional)</label><input id="fi-pcap" maxlength="80" placeholder="Ex.: amostragem de outubro"></div>'+
