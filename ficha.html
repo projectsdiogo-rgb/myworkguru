@@ -99,6 +99,26 @@ td{padding:8px 0;border-top:1px solid rgba(255,255,255,.12)}.r{text-align:right}
 .home{background:var(--card);border-radius:26px;padding:22px 18px;border:1px solid var(--line)}
 .tankill{display:block;width:100%;height:auto;margin:4px 0 10px}
 .tankill .sw{animation:swim 6s ease-in-out infinite}
+.metrics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.mt{min-width:0}
+.mt{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 12px 10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.mt.wide{grid-column:1/-1}
+.mh{display:flex;align-items:center;gap:6px;font-size:11px;white-space:nowrap;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mh svg{width:18px;height:18px;flex:none}.mh span:first-of-type{flex:1;overflow:hidden;text-overflow:ellipsis}
+.mwhen{font-size:10.5px;letter-spacing:0;text-transform:none;font-weight:600;background:var(--foam);color:var(--teal);padding:2px 7px;border-radius:99px}
+.mv{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:34px;line-height:1.05;margin:8px 0 6px;letter-spacing:-.01em}
+.mv small{font-family:Inter,sans-serif;font-size:13px;font-weight:600;color:var(--muted);margin-left:3px}
+.msr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ms{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px}
+.ms.ok{background:#e3f6ea;color:#1c7a43}.ms.mid{background:#fff3dc;color:#a0650a}.ms.low{background:#ffe5df;color:#b2381e}
+.mt p{margin:8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.35}.mt p b{color:var(--ink);font-weight:700}
+.mrow{display:flex;align-items:center;gap:14px}.mrow p{margin:0}
+.gauge{margin-top:12px}
+.gtrack{position:relative;height:6px;border-radius:99px;background:var(--line)}
+.gok{position:absolute;top:0;bottom:0;border-radius:99px;background:#38c172;opacity:.55}
+.gauge.t .gok{background:#11a3ad}
+.gtrack i{position:absolute;top:50%;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid var(--sea);transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.gl{position:relative;height:14px;margin-top:4px;font-size:10px;color:var(--muted)}
+.gl span{position:absolute;top:0;transform:translateX(-50%)}.gl span:first-child{left:0;transform:none}.gl span.r{right:0;transform:none}
+@media (max-width:340px){.metrics{grid-template-columns:1fr}}
 .cond{display:grid;gap:10px}
 .cd{display:grid;grid-template-columns:46px 1fr auto;gap:8px 12px;align-items:center;padding:12px;border-radius:18px;background:var(--foam)}
 .cd .ci{width:46px;height:46px;border-radius:14px;background:var(--card);display:grid;place-items:center}
@@ -186,12 +206,12 @@ function compare(v, table, what) {
 
 /* ---------- Curiosidades de espécies comuns em aquacultura ---------- */
 const SPECIES = [
-  { m: /solea|linguado/i, shape: "flat", sp: "solea", facts: [["Peixe achatado", "Nasce com um olho de cada lado da cabeça, como os outros peixes. Ao crescer, um dos olhos “viaja” e ficam os dois do mesmo lado do corpo."], ["Mestre da camuflagem", "Passa o dia deitado no fundo, muitas vezes meio enterrado na areia, com uma cor parecida com a do fundo."]] },
-  { m: /sparus|dourada/i, shape: "fish", sp: "sparus", facts: [["Porquê “dourada”?", "Tem uma faixa dourada entre os olhos, como uma sobrancelha, que lhe dá o nome."], ["Muda de sexo", "A maioria das douradas começa a vida como macho e, mais tarde, transforma-se em fêmea."]] },
-  { m: /dicentrarchus|robalo/i, shape: "fish", sp: "dicentrarchus", facts: [["Viajante", "Aguenta água salgada e também água quase doce, por isso entra em rias e estuários."], ["Caçador", "É um predador ágil, que caça pequenos peixes e crustáceos."]] },
-  { m: /epinephelus|mero/i, shape: "grouper", sp: "epinephelus", facts: [["Vida longa", "Pode viver mais de 50 anos e ultrapassar 1 metro de comprimento."], ["Muda de sexo", "Os meros nascem fêmeas e, com a idade, alguns transformam-se em machos."], ["Espécie a proteger", "No mar é uma espécie ameaçada. Estudá-la ajuda a conhecê-la e a protegê-la."]] },
-  { m: /argyrosomus|corvina/i, shape: "fish", sp: "argyrosomus", facts: [["Peixe que “fala”", "Faz sons graves, como um tambor, usando a bexiga natatória."], ["Gigante", "No mar pode ultrapassar os 2 metros."]] },
-  { m: /diplodus|sargo/i, shape: "fish", sp: "diplodus", facts: [["Riscas pretas", "Reconhece-se pelas riscas verticais escuras e por uma mancha preta junto à cauda."]] },
+  { m: /solea|linguado/i, shape: "flat", sp: "solea", tr: [16, 22], facts: [["Peixe achatado", "Nasce com um olho de cada lado da cabeça, como os outros peixes. Ao crescer, um dos olhos “viaja” e ficam os dois do mesmo lado do corpo."], ["Mestre da camuflagem", "Passa o dia deitado no fundo, muitas vezes meio enterrado na areia, com uma cor parecida com a do fundo."]] },
+  { m: /sparus|dourada/i, shape: "fish", sp: "sparus", tr: [18, 26], facts: [["Porquê “dourada”?", "Tem uma faixa dourada entre os olhos, como uma sobrancelha, que lhe dá o nome."], ["Muda de sexo", "A maioria das douradas começa a vida como macho e, mais tarde, transforma-se em fêmea."]] },
+  { m: /dicentrarchus|robalo/i, shape: "fish", sp: "dicentrarchus", tr: [15, 25], facts: [["Viajante", "Aguenta água salgada e também água quase doce, por isso entra em rias e estuários."], ["Caçador", "É um predador ágil, que caça pequenos peixes e crustáceos."]] },
+  { m: /epinephelus|mero/i, shape: "grouper", sp: "epinephelus", tr: [20, 27], facts: [["Vida longa", "Pode viver mais de 50 anos e ultrapassar 1 metro de comprimento."], ["Muda de sexo", "Os meros nascem fêmeas e, com a idade, alguns transformam-se em machos."], ["Espécie a proteger", "No mar é uma espécie ameaçada. Estudá-la ajuda a conhecê-la e a protegê-la."]] },
+  { m: /argyrosomus|corvina/i, shape: "fish", sp: "argyrosomus", tr: [17, 25], facts: [["Peixe que “fala”", "Faz sons graves, como um tambor, usando a bexiga natatória."], ["Gigante", "No mar pode ultrapassar os 2 metros."]] },
+  { m: /diplodus|sargo/i, shape: "fish", sp: "diplodus", tr: [16, 24], facts: [["Riscas pretas", "Reconhece-se pelas riscas verticais escuras e por uma mancha preta junto à cauda."]] },
 ];
 const spInfo = (f) => SPECIES.find(s => s.m.test((f.sci || "") + " " + (f.species || ""))) || { shape: "fish", facts: [] };
 
@@ -488,17 +508,35 @@ function mealHtml(lv) {
     <p>${today ? "Hoje" : whenTxt(lv.feedD, "").trim().replace(/^no dia/, "No dia").replace(/^ontem/, "Ontem")} os peixes deste tanque comeram <strong>${gtxt}</strong> de comida — ${compare(tot, WEIGHTS, "o peso de")}. Foram ${list} — tudo feito de ingredientes do mar e de plantas, com o que precisam para crescer saudáveis.</p></div></div>`;
 }
 
-function homeHtml(f, shape) {
-  const lv = f.live || {};
+function gauge(v, lo, hi, okLo, okHi, cls) {
+  const P = (x) => Math.max(0, Math.min(100, (x - lo) / (hi - lo) * 100));
+  return `<div class="gauge ${cls}"><div class="gtrack"><div class="gok" style="left:${P(okLo)}%;width:${P(okHi) - P(okLo)}%"></div><i style="left:${P(v)}%"></i></div><div class="gl"><span>${num(lo)}</span><span style="left:${P(okLo)}%">${num(okLo)}</span>${okHi < hi ? `<span style="left:${P(okHi)}%">${num(okHi)}</span>` : ""}<span class="r">${num(hi)}</span></div></div>`;
+}
+function homeHtml(f, shape, info) {
+  const lv = f.live || {}, spn = (f.species || "").toLowerCase();
   if (lv.temp != null) f = Object.assign({}, f, { temp: lv.temp });
   if (lv.o2 != null) f = Object.assign({}, f, { o2: lv.o2 });
+  const when = (d, w) => { if (!d) return ""; const t = dkey(new Date()), y = dkey(new Date(Date.now() - 864e5)); return `<span class="mwhen">${w || "medido"} ${d === t ? "hoje" : d === y ? "ontem" : "a " + d.slice(8, 10) + "/" + d.slice(5, 7)}</span>`; };
   const c = [];
-  if (has(f.temp)) c.push(`<div class="cd hasm"><div class="ci">${I.thermo}</div><div><h3>Temperatura</h3><p>${tempText(f.temp)}</p></div><div class="v">${num(f.temp)}<small>°C</small>${lv.tempD ? `<em class="when">${whenTxt(lv.tempD, "medida")}</em>` : ""}</div><div class="meter t"><i style="left:${pct(f.temp, 8, 30)}%"></i><span style="left:0">fria</span><span style="right:0">quente</span></div></div>`);
-  if (has(f.sal)) c.push(`<div class="cd"><div class="ci">${I.salt}</div><div><h3>Sal na água</h3><p>${salText(f.sal)}</p></div><div class="v">${num(f.sal)}<small>‰</small></div></div>`);
-  if (has(f.o2)) c.push(`<div class="cd hasm"><div class="ci">${I.o2}</div><div><h3>Oxigénio</h3><p>${o2Text(f.o2)} Os peixes respiram o oxigénio dissolvido na água, pelas guelras.</p></div><div class="v">${num(f.o2)}<small>mg/L</small>${lv.o2D ? `<em class="when">${whenTxt(lv.o2D, "medido")}</em>` : ""}</div><div class="meter o"><i style="left:${pct(f.o2, 3, 9)}%"></i><span style="left:0">pouco</span><span style="right:0">muito</span></div></div>`);
+  if (has(f.temp)) {
+    const [a, b] = (info && info.tr) || [16, 24], t = f.temp;
+    const st = t < a - 2 ? ["low", "Fria"] : t < a ? ["mid", "Um pouco fria"] : t <= b ? ["ok", "Ideal"] : t <= b + 2 ? ["mid", "Um pouco quente"] : ["low", "Quente"];
+    c.push(`<div class="mt"><div class="mh">${I.thermo}<span>Temperatura</span></div>
+      <div class="mv">${num(t)}<small>°C</small></div><div class="msr"><span class="ms ${st[0]}">${st[1]}</span>${when(lv.tempD, "medida")}</div>
+      ${gauge(t, 8, 30, a, b, "t")}
+      <p>Ideal${spn ? " para o " + esc(spn) : ""}: <b>${a}–${b} °C</b></p></div>`);
+  }
+  if (has(f.o2)) {
+    const o = f.o2, st = o >= 6 ? ["ok", "Ótimo"] : o >= 5 ? ["mid", "Adequado"] : ["low", "Baixo"];
+    c.push(`<div class="mt"><div class="mh">${I.o2}<span>Oxigénio</span></div>
+      <div class="mv">${num(o)}<small>mg/L</small></div><div class="msr"><span class="ms ${st[0]}">${st[1]}</span>${when(lv.o2D)}</div>
+      ${gauge(o, 3, 10, 6, 10, "o")}
+      <p>Recomendado: <b>acima de 6 mg/L</b></p></div>`);
+  }
+  if (has(f.sal)) c.push(`<div class="mt wide"><div class="mh">${I.salt}<span>Salinidade</span></div><div class="mrow"><div class="mv">${num(f.sal)}<small>‰</small></div><p>${salText(f.sal)}</p></div></div>`);
   if (!c.length && !f.feed && !(lv.feed)) return "";
   return `<section class="reveal"><div class="home"><p class="eyebrow">A casa deles</p><h2>Como é a água deste tanque</h2>${tankIllu(shape)}
-    <div class="cond">${c.join("")}</div>
+    <div class="metrics">${c.join("")}</div>
     ${mealHtml(lv)}
     ${f.feed ? `<div class="feed">${I.food}<div><b>O que comem</b>${esc(f.feed)}</div></div>` : ""}
     ${f.condAt && c.length && !lv.tempD ? `<p class="muted" style="font-size:12.5px;margin:10px 2px 0">Última medição a ${fdate(f.condAt)}.</p>` : ""}</div></section>`;
@@ -578,7 +616,7 @@ function render() {
       ${f.about ? `<p class="lead">${esc(f.about)}</p>` : ""}
       ${facts ? `<div class="facts"><p class="eyebrow" style="margin:4px 0 0">Sabia que…</p>${facts}</div>` : ""}</div></section>` : ""}
     ${P.length ? growthHtml(P) : ""}
-    ${homeHtml(f, info.shape)}
+    ${homeHtml(f, info.shape, info)}
     ${galleryHtml()}
     ${kv.length ? `<section class="reveal"><div class="idcard"><div class="stamp">${miniFish(110)}</div><p class="eyebrow">Bilhete de identidade</p><div class="kv">${kv.map(([k, v]) => `<span>${k}</span><div>${v}</div>`).join("")}</div></div></section>` : ""}
     ${f.notes ? `<section class="reveal"><p class="eyebrow">Nota da equipa</p><p class="note">${esc(f.notes)}</p></section>` : ""}
