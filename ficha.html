@@ -568,7 +568,7 @@ function soleSvg() {
 </svg>`;
 }
 /* Ilustrações em imagem (quando existem) — com crédito; senão usa o desenho SVG */
-const SP_IMG = { sparus: "img/species/sparus.webp", epinephelus: "img/species/epinephelus.webp" };
+const SP_IMG = { sparus: "img/species/sparus.webp", epinephelus: "img/species/epinephelus.webp", solea: "img/species/solea.webp" };
 let ART_CREDIT = false;
 function speciesArt(shape, sp) { if (SP_IMG[sp]) { ART_CREDIT = true; return `<img class="art" src="${SP_IMG[sp]}" alt="" decoding="async">`; } return fishSvg(shape, sp); }
 function fishSvg(shape, sp) {
