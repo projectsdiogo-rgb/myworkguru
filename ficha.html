@@ -186,39 +186,206 @@ function compare(v, table, what) {
 
 /* ---------- Curiosidades de espécies comuns em aquacultura ---------- */
 const SPECIES = [
-  { m: /solea|linguado/i, shape: "flat", facts: [["Peixe achatado", "Nasce com um olho de cada lado da cabeça, como os outros peixes. Ao crescer, um dos olhos “viaja” e ficam os dois do mesmo lado do corpo."], ["Mestre da camuflagem", "Passa o dia deitado no fundo, muitas vezes meio enterrado na areia, com uma cor parecida com a do fundo."]] },
-  { m: /sparus|dourada/i, shape: "fish", facts: [["Porquê “dourada”?", "Tem uma faixa dourada entre os olhos, como uma sobrancelha, que lhe dá o nome."], ["Muda de sexo", "A maioria das douradas começa a vida como macho e, mais tarde, transforma-se em fêmea."]] },
-  { m: /dicentrarchus|robalo/i, shape: "fish", facts: [["Viajante", "Aguenta água salgada e também água quase doce, por isso entra em rias e estuários."], ["Caçador", "É um predador ágil, que caça pequenos peixes e crustáceos."]] },
-  { m: /epinephelus|mero/i, shape: "grouper", facts: [["Vida longa", "Pode viver mais de 50 anos e ultrapassar 1 metro de comprimento."], ["Muda de sexo", "Os meros nascem fêmeas e, com a idade, alguns transformam-se em machos."], ["Espécie a proteger", "No mar é uma espécie ameaçada. Estudá-la ajuda a conhecê-la e a protegê-la."]] },
-  { m: /argyrosomus|corvina/i, shape: "fish", facts: [["Peixe que “fala”", "Faz sons graves, como um tambor, usando a bexiga natatória."], ["Gigante", "No mar pode ultrapassar os 2 metros."]] },
-  { m: /diplodus|sargo/i, shape: "fish", facts: [["Riscas pretas", "Reconhece-se pelas riscas verticais escuras e por uma mancha preta junto à cauda."]] },
+  { m: /solea|linguado/i, shape: "flat", sp: "solea", facts: [["Peixe achatado", "Nasce com um olho de cada lado da cabeça, como os outros peixes. Ao crescer, um dos olhos “viaja” e ficam os dois do mesmo lado do corpo."], ["Mestre da camuflagem", "Passa o dia deitado no fundo, muitas vezes meio enterrado na areia, com uma cor parecida com a do fundo."]] },
+  { m: /sparus|dourada/i, shape: "fish", sp: "sparus", facts: [["Porquê “dourada”?", "Tem uma faixa dourada entre os olhos, como uma sobrancelha, que lhe dá o nome."], ["Muda de sexo", "A maioria das douradas começa a vida como macho e, mais tarde, transforma-se em fêmea."]] },
+  { m: /dicentrarchus|robalo/i, shape: "fish", sp: "dicentrarchus", facts: [["Viajante", "Aguenta água salgada e também água quase doce, por isso entra em rias e estuários."], ["Caçador", "É um predador ágil, que caça pequenos peixes e crustáceos."]] },
+  { m: /epinephelus|mero/i, shape: "grouper", sp: "epinephelus", facts: [["Vida longa", "Pode viver mais de 50 anos e ultrapassar 1 metro de comprimento."], ["Muda de sexo", "Os meros nascem fêmeas e, com a idade, alguns transformam-se em machos."], ["Espécie a proteger", "No mar é uma espécie ameaçada. Estudá-la ajuda a conhecê-la e a protegê-la."]] },
+  { m: /argyrosomus|corvina/i, shape: "fish", sp: "argyrosomus", facts: [["Peixe que “fala”", "Faz sons graves, como um tambor, usando a bexiga natatória."], ["Gigante", "No mar pode ultrapassar os 2 metros."]] },
+  { m: /diplodus|sargo/i, shape: "fish", sp: "diplodus", facts: [["Riscas pretas", "Reconhece-se pelas riscas verticais escuras e por uma mancha preta junto à cauda."]] },
 ];
 const spInfo = (f) => SPECIES.find(s => s.m.test((f.sci || "") + " " + (f.species || ""))) || { shape: "fish", facts: [] };
 
 /* ---------- Ilustrações (SVG desenhado aqui) ---------- */
-function fishSvg(shape) {
-  if (shape === "flat") return `<svg viewBox="0 0 320 180" aria-hidden="true">
-    <defs><radialGradient id="fg1" cx=".4" cy=".4"><stop offset="0" stop-color="#f3d7a8"/><stop offset="1" stop-color="#c49a62"/></radialGradient><pattern id="sp1" width="22" height="18" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="2.4" fill="#8b6339" opacity=".35"/><circle cx="16" cy="13" r="1.6" fill="#8b6339" opacity=".3"/></pattern></defs>
-    <path d="M40 92 C40 40 120 22 190 30 C240 36 268 60 270 90 C268 120 240 144 190 150 C120 158 40 140 40 92Z" fill="none" stroke="#c49a62" stroke-width="16" stroke-dasharray="2 5" opacity=".75"/>
-    <path d="M44 92 C44 46 120 30 190 36 C236 41 262 62 264 90 C262 118 236 139 190 144 C120 150 44 136 44 92Z" fill="url(#fg1)"/>
-    <path d="M44 92 C44 46 120 30 190 36 C236 41 262 62 264 90 C262 118 236 139 190 144 C120 150 44 136 44 92Z" fill="url(#sp1)"/>
-    <path d="M262 90 L304 62 C299 82 299 98 304 118Z" fill="#c49a62"/>
-    <circle cx="74" cy="78" r="7.5" fill="#fff"/><circle cx="75" cy="78" r="4.2" fill="#10232a"/><circle cx="90" cy="66" r="6.5" fill="#fff"/><circle cx="91" cy="66" r="3.8" fill="#10232a"/>
-    <path d="M54 104 Q62 110 70 106" stroke="#7a5530" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
-  const g = shape === "grouper", body = g ? "#8a6a4a" : "#c3d2d9", belly = g ? "#d1b084" : "#f4f8f9", fin = g ? "#6b4f35" : "#8fa5af";
-  return `<svg viewBox="0 0 320 170" aria-hidden="true">
-    <defs><linearGradient id="fb${shape}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${body}"/><stop offset=".6" stop-color="${body}"/><stop offset="1" stop-color="${belly}"/></linearGradient>
-    <pattern id="sc${shape}" width="14" height="10" patternUnits="userSpaceOnUse"><path d="M0 10 Q7 0 14 10" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="1.2"/></pattern></defs>
-    <path d="M232 84 L298 38 Q286 84 298 132Z" fill="${fin}"/>
-    <path d="M104 42 Q150 ${g ? 4 : 10} 204 34 L192 54Z" fill="${fin}"/>
-    <path d="M130 128 Q150 152 178 132Z" fill="${fin}"/>
-    <path d="M22 88 C40 40 130 26 190 40 C222 48 240 66 244 84 C240 104 222 122 190 130 C130 144 40 134 22 88Z" fill="url(#fb${shape})"/>
-    <path d="M22 88 C40 40 130 26 190 40 C222 48 240 66 244 84 C240 104 222 122 190 130 C130 144 40 134 22 88Z" fill="url(#sc${shape})"/>
-    ${g ? '<g fill="#f4e6cc" opacity=".55"><circle cx="110" cy="70" r="5"/><circle cx="140" cy="98" r="6"/><circle cx="172" cy="66" r="5"/><circle cx="198" cy="98" r="4"/><circle cx="92" cy="106" r="4"/><circle cx="214" cy="74" r="3.5"/></g>' : '<path d="M46 66 Q58 58 70 63" stroke="#e0b53c" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/>'}
-    <path d="M80 56 Q94 88 80 120" stroke="#000" stroke-opacity=".18" stroke-width="3" fill="none"/>
-    <circle cx="52" cy="80" r="9" fill="#fff"/><circle cx="54" cy="80" r="5.5" fill="#10232a"/><circle cx="56" cy="78" r="1.8" fill="#fff"/>
-    <path d="M24 94 Q32 98 40 96" stroke="#000" stroke-opacity=".35" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-    <path d="M104 96 Q122 108 108 118Z" fill="${fin}" opacity=".9"/></svg>`;
+let FISH_N = 0;
+function smoothPath(P, close) {
+  // Catmull-Rom -> Bézier
+  const n = P.length; let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
+  const g = (i) => P[close ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
+  for (let i = 0; i < (close ? n : n - 1); i++) {
+    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d + (close ? "Z" : "");
+}
+function lerpProf(prof, x) { // prof: [[x, top, bot]...]
+  for (let i = 0; i < prof.length - 1; i++) { const a = prof[i], b = prof[i + 1]; if (x >= a[0] && x <= b[0]) { const t = (x - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; } }
+  const l = prof[prof.length - 1]; return [l[1], l[2]];
+}
+/* barbatana ao longo do dorso/ventre: de x0 a x1, altura h(t), com raios */
+function finAlong(prof, x0, x1, side, h, col, rays, spiny) {
+  const pts = [], tips = [];
+  const N = 24;
+  for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N, [yt, yb] = lerpProf(prof, x), y = side < 0 ? yt + 9 : yb - 9; pts.push([x, y]); tips.push([x + 4 * (i / N), (side < 0 ? yt : yb) + side * h(i / N)]); }
+  const outline = [...pts, ...tips.slice().reverse()];
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  // borda exterior ondulada (espinhos) ou suave
+  const tipPath = spiny ? tips.map((p, i) => (i % 2 ? `L${p[0].toFixed(1)} ${(p[1] - side * 3).toFixed(1)}` : `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`)).join(" ") : smoothPath(tips).replace(/^M/, "L");
+  d += " " + tipPath + ` L${pts[N][0]} ${pts[N][1]} Z`;
+  let r = "";
+  const R = rays || 12;
+  for (let i = 0; i <= R; i++) { const k = Math.round(i * N / R), p = pts[k], q = tips[k]; r += `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)} L${q[0].toFixed(1)} ${q[1].toFixed(1)}"/>`; }
+  return `<path d="${d}" fill="${col}" fill-opacity=".78"/><g stroke="${col}" stroke-opacity=".9" stroke-width="${spiny ? 1.6 : 1}" filter="brightness(.6)">${r}</g>`;
+}
+function raysFan(cx, cy, pts, col, w) { return `<g stroke="${col}" stroke-width="${w || 1}" stroke-opacity=".55">${pts.map(p => `<path d="M${cx} ${cy} L${p[0]} ${p[1]}"/>`).join("")}</g>`; }
+
+const FISH_SPECS = {
+  sparus: { // dourada
+    prof: [[20, 96, 98], [28, 80, 108], [44, 60, 120], [70, 42, 130], [105, 31, 136], [150, 30, 137], [195, 38, 131], [232, 58, 117], [258, 76, 105], [270, 82, 101]],
+    top: "#5d7383", mid: "#aebdc6", belly: "#f1f4f4", fin: "#7f8f98", eye: [54, 78, 8.5], tail: "fork",
+    dorsal: [[90, 186, t => 10 + 20 * Math.sin(Math.PI * Math.min(1, t * 1.1)), true], [186, 236, t => 18 * Math.sin(Math.PI * (0.15 + .85 * t)) + 2, false]],
+    anal: [[178, 236, t => 16 * Math.sin(Math.PI * (0.1 + .9 * t)) + 2]], pelvic: [104, 132], pect: [88, 100],
+    marks: (u) => `<path d="M36 72 Q50 62 66 66" stroke="#e8b938" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M38 72 Q50 64 64 67" stroke="#fff3c4" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".8"/>
+      <ellipse cx="82" cy="72" rx="6" ry="4" fill="#26323a" opacity=".55"/>
+      <g stroke="#4d6170" stroke-width="1.6" opacity=".14">${[58, 70, 82, 94, 106].map(y => `<path d="M86 ${y} C150 ${y - 2} 210 ${y * .7 + 26} 262 ${y * .25 + 70}"/>`).join("")}</g>`
+  },
+  dicentrarchus: { // robalo
+    prof: [[16, 94, 96], [26, 80, 104], [46, 64, 114], [76, 52, 122], [120, 47, 125], [170, 48, 124], [215, 56, 118], [250, 72, 108], [270, 81, 102]],
+    top: "#4f6475", mid: "#b8c6cf", belly: "#f4f7f8", fin: "#8796a0", eye: [48, 78, 7.5], tail: "fork",
+    dorsal: [[92, 150, t => 6 + 24 * Math.sin(Math.PI * Math.min(1, t * 1.25)), true], [164, 226, t => 18 * Math.sin(Math.PI * (0.12 + .85 * t)) + 2, false]],
+    anal: [[180, 230, t => 14 * Math.sin(Math.PI * (0.1 + .9 * t)) + 2]], pelvic: [100, 128], pect: [84, 98],
+    mouth: "M16 95 L38 99", marks: () => `<ellipse cx="80" cy="80" rx="5" ry="4" fill="#222e36" opacity=".45"/><path d="M84 66 C140 60 200 62 266 80" stroke="#3b4c58" stroke-width="1.4" fill="none" opacity=".45"/>`
+  },
+  argyrosomus: { // corvina
+    prof: [[16, 96, 98], [26, 80, 106], [48, 62, 116], [82, 50, 124], [130, 46, 126], [180, 48, 124], [222, 58, 116], [252, 74, 106], [272, 82, 102]],
+    top: "#6b6d62", mid: "#b7b3a1", belly: "#efece2", fin: "#8b8574", eye: [46, 80, 7], tail: "rhomb",
+    dorsal: [[92, 142, t => 6 + 22 * Math.sin(Math.PI * Math.min(1, t * 1.2)), true], [146, 240, t => 12 + 2 * Math.sin(Math.PI * t), false]],
+    anal: [[196, 228, t => 14 * Math.sin(Math.PI * (0.1 + .9 * t)) + 2]], pelvic: [98, 124], pect: [82, 100],
+    marks: () => `<path d="M82 70 C140 62 200 64 270 84" stroke="#5a5546" stroke-width="1.4" fill="none" opacity=".5"/><g fill="#d8c88e" opacity=".25"><ellipse cx="130" cy="96" rx="40" ry="10"/></g>`
+  },
+  diplodus: { // sargo
+    prof: [[20, 96, 98], [30, 78, 108], [48, 58, 120], [76, 42, 130], [112, 34, 136], [156, 34, 136], [200, 44, 128], [236, 64, 114], [260, 80, 104], [272, 84, 101]],
+    top: "#7c8a92", mid: "#c9d2d6", belly: "#f6f8f8", fin: "#8d989e", eye: [56, 76, 8.5], tail: "fork",
+    dorsal: [[92, 188, t => 10 + 18 * Math.sin(Math.PI * Math.min(1, t * 1.1)), true], [188, 238, t => 16 * Math.sin(Math.PI * (0.15 + .85 * t)) + 2, false]],
+    anal: [[182, 236, t => 15 * Math.sin(Math.PI * (0.1 + .9 * t)) + 2]], pelvic: [106, 132], pect: [90, 102],
+    marks: () => `<g fill="#1f262b" opacity=".38">${[[104, 34, 136], [136, 32, 138], [168, 34, 136], [200, 44, 128]].map(([x, a, b]) => `<path d="M${x - 5} ${a} C${x - 9} ${(a + b) / 2} ${x - 7} ${b - 6} ${x - 3} ${b} L${x + 5} ${b} C${x + 2} ${b - 8} ${x} ${(a + b) / 2} ${x + 5} ${a}Z"/>`).join("")}</g><path d="M246 70 L262 78 L262 106 L246 112Z" fill="#11171b" opacity=".85"/>`
+  },
+  epinephelus: { // mero
+    prof: [[12, 92, 102], [24, 72, 114], [48, 52, 128], [84, 40, 136], [130, 38, 138], [180, 42, 134], [222, 56, 122], [252, 72, 110], [266, 78, 106]],
+    top: "#5b412c", mid: "#8a6a4a", belly: "#cdb08a", fin: "#5e4530", eye: [50, 74, 7.5], tail: "round",
+    dorsal: [[84, 170, t => 14 + 4 * Math.sin(Math.PI * t), true], [170, 236, t => 20 * Math.sin(Math.PI * (0.25 + .7 * t)) + 4, false]],
+    anal: [[182, 232, t => 20 * Math.sin(Math.PI * (0.2 + .75 * t)) + 3]], pelvic: [98, 128], pect: [84, 104],
+    mouth: "M12 97 Q28 112 50 104", marks: () => `<g fill="#f2e2c2" opacity=".45"><ellipse cx="112" cy="70" rx="9" ry="6"/><ellipse cx="150" cy="104" rx="11" ry="7"/><ellipse cx="186" cy="66" rx="8" ry="6"/><ellipse cx="206" cy="104" rx="7" ry="5"/><ellipse cx="96" cy="112" rx="7" ry="5"/><ellipse cx="232" cy="84" rx="6" ry="5"/><ellipse cx="140" cy="62" rx="5" ry="4"/></g><g stroke="#3b2a1c" stroke-width="2" opacity=".35" fill="none"><path d="M58 88 L80 98"/><path d="M60 98 L78 106"/></g>`
+  }
+};
+
+function roundFish(sp) {
+  const S = FISH_SPECS[sp] || FISH_SPECS.sparus, u = "f" + (++FISH_N), P = S.prof;
+  const outline = [...P.map(p => [p[0], p[1]]), ...P.slice().reverse().map(p => [p[0], p[2]])];
+  const body = smoothPath(outline, true);
+  const last = P[P.length - 1], bx = last[0] - 4, by1 = last[1] + 1, by2 = last[2] - 1, cy = (by1 + by2) / 2;
+  let tail;
+  if (S.tail === "fork") tail = `M${bx} ${by1} C${bx + 24} ${by1 - 10} ${bx + 46} ${by1 - 30} ${bx + 66} ${cy - 50} C${bx + 56} ${cy - 22} ${bx + 48} ${cy - 8} ${bx + 44} ${cy} C${bx + 48} ${cy + 8} ${bx + 56} ${cy + 22} ${bx + 66} ${cy + 50} C${bx + 46} ${by2 + 30} ${bx + 24} ${by2 + 10} ${bx} ${by2}Z`;
+  else if (S.tail === "round") tail = `M${bx} ${by1} C${bx + 30} ${by1 - 22} ${bx + 62} ${cy - 30} ${bx + 64} ${cy} C${bx + 62} ${cy + 30} ${bx + 30} ${by2 + 22} ${bx} ${by2}Z`;
+  else tail = `M${bx} ${by1} C${bx + 28} ${by1 - 18} ${bx + 50} ${cy - 30} ${bx + 62} ${cy - 6} L${bx + 62} ${cy + 6} C${bx + 50} ${cy + 30} ${bx + 28} ${by2 + 18} ${bx} ${by2}Z`;
+  const tailRays = Array.from({ length: 13 }, (_, i) => { const a = -1 + 2 * i / 12; return [bx + (S.tail === "fork" ? 60 - 16 * (1 - Math.abs(a)) : 60), cy + a * (S.tail === "fork" ? 48 : 30)]; });
+  const fins = [];
+  S.dorsal.forEach(([a, b, h, sp2]) => fins.push(finAlong(P, a, b, -1, h, S.fin, sp2 ? 9 : 12, sp2)));
+  S.anal.forEach(([a, b, h]) => fins.push(finAlong(P, a, b, 1, h, S.fin, 10, false)));
+  const [ex, ey, er] = S.eye, [pv0, pv1] = S.pelvic, [px, py] = S.pect;
+  const pvy = lerpProf(P, pv0)[1];
+  const pelvic = `<path d="M${pv0} ${pvy - 3} C${pv0 + 10} ${pvy + 10} ${pv1 - 6} ${pvy + 20} ${pv1} ${pvy + 18} C${pv1 - 10} ${pvy + 6} ${pv0 + 14} ${pvy - 2} ${pv0 + 12} ${pvy - 4}Z" fill="${S.fin}" fill-opacity=".85"/>`;
+  const pp = `M${px} ${py} C${px + 20} ${py - 12} ${px + 50} ${py - 6} ${px + 62} ${py + 4} C${px + 46} ${py + 12} ${px + 20} ${py + 12} ${px} ${py + 8}Z`;
+  const pect = `<clipPath id="${u}pc"><path d="${pp}"/></clipPath><path d="${pp}" fill="${S.fin}" fill-opacity=".75"/><path d="${pp}" fill="none" stroke="#000" stroke-opacity=".15" stroke-width=".8"/><g clip-path="url(#${u}pc)">` + raysFan(px, py + 4, [[px + 60, py + 2], [px + 56, py - 4], [px + 48, py - 8], [px + 56, py + 8], [px + 44, py + 11]], "#000", .6) + "</g>";
+  const mouth = S.mouth || `M${P[0][0]} ${P[0][2] - 1} L${P[0][0] + 14} ${P[0][2] + 2}`;
+  const opx = S.eye[0] + 28;
+  return `<svg viewBox="0 0 360 180" aria-hidden="true">
+  <defs>
+    <linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S.top}"/><stop offset=".42" stop-color="${S.mid}"/><stop offset=".78" stop-color="${S.belly}"/><stop offset="1" stop-color="${S.mid}"/></linearGradient>
+    <radialGradient id="${u}h" cx=".38" cy=".3" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${u}t" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${S.fin}"/><stop offset="1" stop-color="${S.fin}" stop-opacity=".55"/></linearGradient>
+    <pattern id="${u}s" width="9" height="7" patternUnits="userSpaceOnUse"><path d="M0 7 Q4.5 0 9 7" fill="none" stroke="#000" stroke-opacity=".11" stroke-width=".9"/><path d="M-4.5 3.5 Q0 -3.5 4.5 3.5 M4.5 3.5 Q9 -3.5 13.5 3.5" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".7"/></pattern>
+    <clipPath id="${u}c"><path d="${body}"/></clipPath>
+  </defs>
+  <ellipse cx="160" cy="166" rx="120" ry="7" fill="#000" opacity=".08"/>
+  ${fins.join("")}
+  <clipPath id="${u}tc"><path d="${tail}"/></clipPath><path d="${tail}" fill="url(#${u}t)"/><g clip-path="url(#${u}tc)">${raysFan(bx, cy, tailRays.map(p => [p[0] + 20, cy + (p[1] - cy) * 1.3]), "#000", .7)}</g><path d="${tail}" fill="none" stroke="#000" stroke-opacity=".15"/>
+  ${pelvic}
+  <path d="${body}" fill="url(#${u}b)"/>
+  <g clip-path="url(#${u}c)">
+    <rect x="70" y="0" width="220" height="180" fill="url(#${u}s)"/>
+    ${S.marks ? S.marks(u) : ""}
+    <path d="M${opx} ${lerpProf(P, opx)[0] + 6} C${opx + 12} ${ey + 4} ${opx + 10} ${ey + 30} ${opx - 4} ${lerpProf(P, opx)[1] - 6}" stroke="#000" stroke-opacity=".22" stroke-width="2.2" fill="none"/>
+    <path d="M${opx - 6} ${lerpProf(P, opx)[0] + 10} C${opx + 4} ${ey + 6} ${opx + 2} ${ey + 26} ${opx - 10} ${lerpProf(P, opx)[1] - 10}" stroke="#fff" stroke-opacity=".25" stroke-width="1.2" fill="none"/>
+    <path d="${body}" fill="url(#${u}h)"/>
+  </g>
+  ${pect}
+  <path d="${mouth}" stroke="#000" stroke-opacity=".45" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <circle cx="${ex}" cy="${ey}" r="${er + 2}" fill="#000" opacity=".15"/>
+  <circle cx="${ex}" cy="${ey}" r="${er}" fill="#d9c27a"/><circle cx="${ex}" cy="${ey}" r="${er}" fill="none" stroke="#3a3420" stroke-opacity=".5"/>
+  <circle cx="${ex + .5}" cy="${ey}" r="${er * .62}" fill="#0c1418"/><circle cx="${ex + er * .3}" cy="${ey - er * .3}" r="${er * .22}" fill="#fff"/>
+  <path d="${body}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="1.2"/>
+</svg>`;
+}
+
+function soleSvg() {
+  const u = "f" + (++FISH_N), X0 = 30, X1 = 262, CY = 90, H = 56, N = 60;
+  const hh = (t) => H * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(t, .999), .78)), .6) * (1 - .08 * t);
+  const pt = (t, side) => [X0 + (X1 - X0) * t, CY + side * hh(t) + (side > 0 ? 2 : 0)];
+  const nrm = (t, side) => { const a = pt(Math.max(0, t - .01), side), b = pt(Math.min(1, t + .01), side), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l * -side * -1, -dx / l * -side * -1].map(v => v * (side < 0 ? 1 : 1)); };
+  const top = [], bot = [];
+  for (let i = 0; i <= N; i++) { const t = i / N; top.push(pt(t, -1)); bot.push(pt(t, 1)); }
+  const body = smoothPath([...top, ...bot.slice(1, -1).reverse()], true);
+  function fringe(side, t0, t1) {
+    const ins = [], out = [];
+    for (let i = 0; i <= 44; i++) {
+      const t = t0 + (t1 - t0) * i / 44, p = pt(t, side), q = pt(Math.min(1, t + .004), side);
+      let dx = q[0] - p[0], dy = q[1] - p[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      let nx = dy, ny = -dx; if (ny * side < 0) { nx = -nx; ny = -ny; }
+      const uu = (t - t0) / (t1 - t0), len = 2 + 14 * Math.pow(Math.sin(Math.PI * Math.min(.97, uu * .92 + .02)), .65);
+      ins.push([p[0] - nx * 3, p[1] - ny * 3]); out.push([p[0] + nx * len + dx * 2.5, p[1] + ny * len + dy * 2.5]);
+    }
+    return { ins, out };
+  }
+  const D = fringe(-1, .07, .985), A = fringe(1, .16, .985);
+  const finPath = (F) => smoothPath(F.out) + " L" + F.ins[F.ins.length - 1].map(v => v.toFixed(1)).join(" ") + " " + smoothPath(F.ins.slice().reverse()).replace(/^M/, "L") + "Z";
+  const rays = (F) => F.ins.map((p, k) => `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)} L${F.out[k][0].toFixed(1)} ${F.out[k][1].toFixed(1)}"/>`).join("");
+  const tx = X1 - 8, tail = `M${tx} ${CY - 12} C${tx + 18} ${CY - 22} ${tx + 44} ${CY - 22} ${tx + 52} ${CY - 6} C${tx + 56} ${CY} ${tx + 56} ${CY + 4} ${tx + 52} ${CY + 10} C${tx + 44} ${CY + 26} ${tx + 18} ${CY + 26} ${tx} ${CY + 14}Z`;
+  const tailR = Array.from({ length: 13 }, (_, i) => { const a = -1 + 2 * i / 12; return `<path d="M${tx} ${CY + 1} L${(tx + 54 - 6 * a * a).toFixed(1)} ${(CY + 2 + a * 22).toFixed(1)}"/>`; }).join("");
+  let s = 11; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  const inside = (x, y, m) => { const t = (x - X0) / (X1 - X0); return t > .04 && t < .96 && Math.abs(y - CY) < hh(t) - m; };
+  const spots = [], blot = [], dots = [];
+  for (let i = 0; i < 260 && spots.length < 55; i++) { const x = X0 + rnd() * (X1 - X0), y = CY - H + rnd() * 2 * H; if (inside(x, y, 6)) spots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(.9 + rnd() * 1.7).toFixed(1)}"/>`); }
+  for (let i = 0; i < 120 && blot.length < 16; i++) { const x = X0 + 40 + rnd() * (X1 - X0 - 60), y = CY - H + rnd() * 2 * H; if (inside(x, y, 12)) blot.push(`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(7 + rnd() * 10).toFixed(1)}" ry="${(5 + rnd() * 6).toFixed(1)}" transform="rotate(${(rnd() * 60 - 30).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`); }
+  for (let i = 0; i < 400 && dots.length < 160; i++) { const x = X0 + rnd() * (X1 - X0), y = CY - H + rnd() * 2 * H; if (inside(x, y, 3)) dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r=".55"/>`); }
+  // linha lateral: recta no centro, curva por cima da cabeça
+  const ll = `M${X0 + 46} ${CY - 26} C${X0 + 54} ${CY - 40} ${X0 + 78} ${CY - 30} ${X0 + 92} ${CY - 6} C${X0 + 100} ${CY + 2} ${X0 + 120} ${CY + 1} ${X1 - 6} ${CY + 1}`;
+  return `<svg viewBox="0 0 330 180" aria-hidden="true">
+  <defs>
+    <radialGradient id="${u}b" cx=".42" cy=".45" r=".6"><stop offset="0" stop-color="#b89a74"/><stop offset=".65" stop-color="#957756"/><stop offset="1" stop-color="#6e5538"/></radialGradient>
+    <radialGradient id="${u}h" cx=".38" cy=".3" r=".45"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${u}f" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a6f50"/><stop offset="1" stop-color="#6f573e"/></linearGradient>
+    <clipPath id="${u}c"><path d="${body}"/></clipPath><clipPath id="${u}tc"><path d="${tail}"/></clipPath>
+  </defs>
+  <ellipse cx="160" cy="166" rx="128" ry="7" fill="#000" opacity=".08"/>
+  <path d="${tail}" fill="url(#${u}f)"/><g clip-path="url(#${u}tc)" stroke="#3d2d1e" stroke-width=".8" opacity=".5">${tailR}</g>
+  <path d="${tail}" fill="none" stroke="#2e2318" stroke-opacity=".35" stroke-width="1.4"/>
+  <path d="${finPath(D)}" fill="url(#${u}f)"/><g stroke="#3d2d1e" stroke-width=".75" opacity=".55">${rays(D)}</g>
+  <path d="${finPath(A)}" fill="url(#${u}f)"/><g stroke="#3d2d1e" stroke-width=".75" opacity=".55">${rays(A)}</g>
+  <path d="${smoothPath(D.out)}" fill="none" stroke="#2e2318" stroke-opacity=".4" stroke-width="1.3"/>
+  <path d="${smoothPath(A.out)}" fill="none" stroke="#2e2318" stroke-opacity=".4" stroke-width="1.3"/>
+  <path d="${body}" fill="url(#${u}b)"/>
+  <g clip-path="url(#${u}c)">
+    <g fill="#5a422b" opacity=".22">${blot.join("")}</g>
+    <g fill="#fff" opacity=".18">${dots.join("")}</g>
+    <g fill="#2f3b48" opacity=".5">${spots.join("")}</g>
+    <path d="${ll}" stroke="#2e2116" stroke-opacity=".5" stroke-width="1.3" fill="none"/>
+    <path d="${ll}" stroke="#fff" stroke-opacity=".22" stroke-width=".7" fill="none" transform="translate(0 1.3)"/>
+    <path d="M${X0 + 52} ${CY - 46} C${X0 + 66} ${CY - 14} ${X0 + 64} ${CY + 24} ${X0 + 50} ${CY + 48}" stroke="#000" stroke-opacity=".13" stroke-width="2.2" fill="none"/>
+    <path d="${body}" fill="url(#${u}h)"/>
+  </g>
+  <path d="${body}" fill="none" stroke="#2e2116" stroke-opacity=".35" stroke-width="1.1"/>
+  <path d="M${X0 + 70} ${CY + 14} C${X0 + 82} ${CY + 6} ${X0 + 96} ${CY + 8} ${X0 + 102} ${CY + 14} C${X0 + 94} ${CY + 22} ${X0 + 80} ${CY + 22} ${X0 + 70} ${CY + 17}Z" fill="#7b6146" stroke="#3d2d1e" stroke-opacity=".4" stroke-width=".8"/>
+  <g stroke="#3d2d1e" stroke-width=".6" opacity=".55"><path d="M${X0 + 71} ${CY + 15} L${X0 + 100} ${CY + 13}"/><path d="M${X0 + 71} ${CY + 15} L${X0 + 98} ${CY + 17}"/><path d="M${X0 + 71} ${CY + 15} L${X0 + 96} ${CY + 10}"/></g>
+  <circle cx="${X0 + 96}" cy="${CY + 14}" r="3" fill="#120c07" opacity=".8"/>
+  <path d="M${X0 + 3} ${CY + 6} C${X0 + 8} ${CY + 15} ${X0 + 17} ${CY + 17} ${X0 + 23} ${CY + 12}" stroke="#2e2318" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>
+  <g transform="translate(${X0 + 26} ${CY - 24})"><circle r="6.6" fill="#2a1e14" opacity=".28"/><circle r="5.6" fill="#cbb487"/><circle cx=".5" r="3.5" fill="#0d0a07"/><circle cx="1.6" cy="-1.3" r="1.2" fill="#fff"/></g>
+  <g transform="translate(${X0 + 37} ${CY - 11})"><circle r="6" fill="#2a1e14" opacity=".28"/><circle r="5" fill="#cbb487"/><circle cx=".5" r="3.1" fill="#0d0a07"/><circle cx="1.5" cy="-1.2" r="1.1" fill="#fff"/></g>
+</svg>`;
+}
+function fishSvg(shape, sp) {
+  if (shape === "flat" || sp === "solea") return soleSvg();
+  return roundFish(sp || (shape === "grouper" ? "epinephelus" : "sparus"));
 }
 const miniFish = (s) => `<svg width="${s}" height="${Math.round(s * .55)}" viewBox="0 0 60 33" aria-hidden="true"><path d="M44 16 L58 5 Q55 16 58 28Z" fill="currentColor" opacity=".7"/><path d="M2 17 C8 4 34 2 46 16 C34 31 8 30 2 17Z" fill="currentColor"/><circle cx="11" cy="14" r="2.2" fill="#06323a"/></svg>`;
 const I = {
@@ -394,7 +561,7 @@ function render() {
 
   out.innerHTML = `
   <header class="hero">
-    ${cov ? `<div class="ph${heroFull[cov.id] ? "" : " lo"}" id="herobg" style="background-image:url('${heroFull[cov.id] || cov.thumb}')"></div>` : `<div class="nophoto">${fishSvg(info.shape)}</div>`}
+    ${cov ? `<div class="ph${heroFull[cov.id] ? "" : " lo"}" id="herobg" style="background-image:url('${heroFull[cov.id] || cov.thumb}')"></div>` : `<div class="nophoto">${fishSvg(info.shape, info.sp)}</div>`}
     <div class="tint"></div><div class="rays"></div>${bubbles()}${TOP()}
     <div class="txt"><div class="wrap">
       <div class="kicker">Conheça</div>
@@ -407,7 +574,7 @@ function render() {
   <main class="wrap" id="c">
     ${nums.length ? `<div class="nums">${nums.join("")}</div>` : ""}
     ${f.about || facts ? `<section class="reveal"><div class="who"><p class="eyebrow">Quem é?</p><h2>${esc(name)}</h2>
-      <div class="illu">${fishSvg(info.shape)}</div>
+      <div class="illu">${fishSvg(info.shape, info.sp)}</div>
       ${f.about ? `<p class="lead">${esc(f.about)}</p>` : ""}
       ${facts ? `<div class="facts"><p class="eyebrow" style="margin:4px 0 0">Sabia que…</p>${facts}</div>` : ""}</div></section>` : ""}
     ${P.length ? growthHtml(P) : ""}
