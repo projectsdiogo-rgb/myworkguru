@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="modulepreload" href="app.js?v=20261220201809">
+<link rel="modulepreload" href="app.js?v=20261220202302">
 <link rel="modulepreload" href="firebase.js">
 <link rel="modulepreload" href="qr.js">
 <link rel="modulepreload" href="xlsx.js">
@@ -560,7 +560,7 @@ body.drawer-on{overflow:hidden}
 .ro .al-add,.ro .al-x,.ro #d-foods{display:none!important}
 
 /* v18 campos do painel lateral legíveis (iPhone / modo escuro) */
-:root{color-scheme:light}
+:root:not([data-theme="dark"]){color-scheme:light}
 #drawer input,#drawer select,.dr-foot input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;outline:none;-webkit-text-fill-color:var(--text)}
 #drawer input:focus,#drawer select:focus{border-color:var(--accent)}
 #drawer input[type=date],#drawer input[type=month]{-webkit-appearance:none;appearance:none;height:40px;padding:0 12px;font-size:15.5px;font-weight:600;min-width:150px;text-align:center;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
@@ -789,11 +789,20 @@ a.mm-item{text-decoration:none}
 #fmodal .oxy-in:focus{border-color:var(--accent)}
 #fmodal .oxy-in.doubt{background:color-mix(in srgb,#ffb020 22%,var(--bg))!important;border-color:#e0a020!important;color:var(--text);-webkit-text-fill-color:var(--text)}
 .sc-row>b{color:var(--text)}
+
+/* v40 campos legíveis em todo o lado (modo escuro): data, hora, selects, textos */
+[data-theme="dark"]{color-scheme:dark}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea{color:var(--text);-webkit-text-fill-color:var(--text);caret-color:var(--text)}
+input[type=date],input[type=time],input[type=month],input[type=datetime-local],select{background-color:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:6px 10px}
+input::placeholder,textarea::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:1}
+[data-theme="dark"] input::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.75}
+[data-theme="dark"] select option{background:#141c22;color:#e7eef2}
+input:disabled,select:disabled,textarea:disabled{opacity:.75}
 </style>
 </head>
 <body>
 <div id="root"><div class="auth"><div class="auth-card"><p class="auth-p">A carregar…</p></div></div></div>
 <noscript>Esta app precisa de JavaScript.</noscript>
-<script type="module" src="app.js?v=20261220201809"></script>
+<script type="module" src="app.js?v=20261220202302"></script>
 </body>
 </html>
