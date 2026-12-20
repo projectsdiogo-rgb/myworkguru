@@ -408,8 +408,8 @@ function exportWorkFormat() {
   download(sheets, "Registos_diarios_" + month + ".xlsx");
 }
 /* ================= Tanques reprodutores: tudo junto por tanque e por mês (formato do Excel do trabalho) ================= */
-const REPRO_GROUPS = ["R", "PP"];
-const reproTanks = () => TANKS.filter(t => REPRO_GROUPS.includes(t.group)).sort((a, b) => a.ord - b.ord);
+const REPRO_GROUPS = ["R", "Text", "P", "PP", "IMTA"];
+const reproTanks = () => TANKS.filter(t => REPRO_GROUPS.includes(t.group)).sort((a, b) => (REPRO_GROUPS.indexOf(a.group) - REPRO_GROUPS.indexOf(b.group)) || (a.ord - b.ord));
 const lotOf = (L) => { const c = eggCalc(L); return c; };
 function reproData(id, month) {
   const td = S.tanks[id] || {}, f = S.fichas[id] || {}, mp = month.split("-"), Y = +mp[0], M = +mp[1], dim = new Date(Y, M, 0).getDate();
