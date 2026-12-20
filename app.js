@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261218230600";
+var APP_VERSION="20261220145833";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1295,11 +1295,20 @@ function editSpawn(id){
    tankData.samples = [{id,t,org,w:[g por indivíduo],batchG,batchN,nTotal,dead,obs,by}] (máx. 200).
    Cálculos: nº amostrados, peso médio, desvio, mín/máx, biomassa = peso médio × nº no tanque,
    mortalidade = mortos ÷ (vivos + mortos), crescimento e TCE (SGR) face à amostragem anterior do mesmo organismo. */
-var SAMPLE_TANKS=["IMTA"];
+var SAMPLE_TANKS=TANKS.map(function(t){return t.id});
 var SAMPLE_ORGS=["Peixe","Ostra","Mexilhão","Amêijoa","Algas","Pepino-do-mar","Poliquetas"];
 function samplesOf(id){return (peek(id).samples||[]).slice().sort(function(a,b){return b.t-a.t})}
+/* Indivíduos (folha de amostragem): peso, comprimento à furca, comprimento total e observações */
+function indOf(S){if(S.ind&&S.ind.length)return S.ind.filter(function(x){return x&&(x.w>0||x.fl>0||x.tl>0||(x.obs||"").trim())});return (S.w||[]).filter(function(x){return x>0}).map(function(x){return {w:x}})}
+function statsOf(a){a=a.filter(function(x){return x>0});if(!a.length)return null;var m=a.reduce(function(p,q){return p+q},0)/a.length;return {n:a.length,mean:m,min:Math.min.apply(null,a),max:Math.max.apply(null,a),sd:a.length>1?Math.sqrt(a.reduce(function(p,q){return p+(q-m)*(q-m)},0)/(a.length-1)):null}}
+function sexOf(o){o=String(o||"").trim().toUpperCase();var m=o.match(/^(F|M|N)\s*(\?)?/);if(!m)return null;return {s:m[1],q:!!m[2]||m[1]==="N"}}
 function sampleCalc(S,prev){
-  var r={},w=(S.w||[]).filter(function(x){return x>0});
+  var r={},I=indOf(S),w=I.map(function(x){return x.w}).filter(function(x){return x>0});
+  var fl=statsOf(I.map(function(x){return x.fl})),tl=statsOf(I.map(function(x){return x.tl}));
+  if(fl){r.flMean=fl.mean;r.flSd=fl.sd;r.flMin=fl.min;r.flMax=fl.max}if(tl){r.tlMean=tl.mean;r.tlSd=tl.sd;r.tlMin=tl.min;r.tlMax=tl.max}
+  var K=I.filter(function(x){return x.w>0&&(x.fl>0||x.tl>0)}).map(function(x){var L=x.fl>0?x.fl:x.tl;return 100*x.w/(L*L*L)});if(K.length){r.k=K.reduce(function(a,b){return a+b},0)/K.length;r.kBy=I.some(function(x){return x.fl>0})?"furca":"total"}
+  r.nF=0;r.nM=0;r.nU=0;r.def=0;I.forEach(function(x){var o=(x.obs||"").trim();if(!o)return;var sx=sexOf(o);if(sx){if(sx.q)r.nU++;else if(sx.s==="F")r.nF++;else r.nM++}var rest=o.replace(/^(F|M|N)\s*\??/i,"").trim();if(rest)r.def++});
+  r.nInd=I.length;
   if(w.length){r.n=w.length;r.mean=w.reduce(function(a,b){return a+b},0)/w.length;r.min=Math.min.apply(null,w);r.max=Math.max.apply(null,w);
     r.sd=w.length>1?Math.sqrt(w.reduce(function(a,b){return a+(b-r.mean)*(b-r.mean)},0)/(w.length-1)):null;r.cv=r.sd!=null&&r.mean?r.sd/r.mean*100:null}
   else if(S.batchG>0&&S.batchN>0){r.n=S.batchN;r.mean=S.batchG/S.batchN}
@@ -1313,6 +1322,7 @@ function prevSample(id,S){return (peek(id).samples||[]).filter(function(x){retur
 function sampleNo(id,S){var L=(peek(id).samples||[]).filter(function(x){return x.org===S.org&&x.id!==S.id}).concat([S]).sort(function(a,b){return a.t-b.t});return L.indexOf(S)+1}
 function nf1(v,d){return v==null||!isFinite(v)?"—":(+v).toLocaleString("pt-PT",{maximumFractionDigits:d==null?1:d})}
 function sampleName(n){return n<=1?"Inicial":"Amostragem "+n}
+function tankSpecies(id){var d=peek(id),f=state.fichas&&state.fichas[id];return (d.species||(f&&f.species)||"").trim()}
 function sampleOrgs(id){var o=[];(peek(id).samples||[]).slice().sort(function(a,b){return b.t-a.t}).forEach(function(s){if(s.org&&o.indexOf(s.org)<0)o.push(s.org)});return o}
 function fdShort(t){return new Date(t).toLocaleDateString("pt-PT",{day:"2-digit",month:"2-digit",year:"numeric"})}
 function sampleBoxHTML(id){
@@ -1320,7 +1330,7 @@ function sampleBoxHTML(id){
   var L=samplesOf(id),orgs={};L.forEach(function(s){if(!orgs[s.org])orgs[s.org]=s});
   return '<span class="lbl">Amostragens</span><div class="smpbox">'+
     (Object.keys(orgs).length?'<div class="smp-last">'+Object.keys(orgs).map(function(o){var s=orgs[o],c=sampleCalc(s,prevSample(id,s));
-      return '<button class="smp-li" data-smpopen="'+s.id+'"><div><b>'+esc(o)+'</b><small>'+sampleName(sampleNo(id,s))+' · '+fdShort(s.t)+'</small></div><div class="r"><b>'+(c.mean!=null?nf1(c.mean)+' g':'—')+'</b><small>'+(c.bio!=null?nf1(c.bio)+' kg':'')+(c.gDay!=null?(c.bio!=null?' · ':'')+(c.gDay>=0?'+':'')+nf1(c.gDay,2)+' g/dia':'')+'</small></div></button>'}).join("")+'</div>':'<p class="meta" style="margin:0 0 8px">Ainda sem amostragens. A primeira de cada organismo fica como <b>Inicial</b>.</p>')+
+      return '<button class="smp-li" data-smpopen="'+s.id+'"><div><b>'+esc(o)+'</b><small>'+sampleName(sampleNo(id,s))+' · '+fdShort(s.t)+'</small></div><div class="r"><b>'+(c.mean!=null?nf1(c.mean)+' g':'—')+'</b><small>'+(c.bio!=null?nf1(c.bio)+' kg':'')+(c.gDay!=null?(c.bio!=null?' · ':'')+(c.gDay>=0?'+':'')+nf1(c.gDay,2)+' g/dia':'')+'</small></div></button>'}).join("")+'</div>':'<p class="meta" style="margin:0 0 8px">Ainda sem amostragens. A primeira fica como <b>Inicial</b>.</p>')+
     '<div class="row" style="flex-wrap:wrap">'+(readOnly?'':'<button class="btn smp" id="smp-new">+ Nova amostragem</button>')+(L.length?'<button class="btn ghost" id="smp-list">Histórico ('+L.length+')</button>':'')+'</div></div>';
 }
 function openSamples(id){
@@ -1330,7 +1340,7 @@ function openSamples(id){
       return '<div class="smp-org">'+esc(o)+'<span>'+A.length+(A.length===1?' amostragem':' amostragens')+'</span></div><div class="smp-tl">'+A.slice().reverse().map(function(s){var n=A.indexOf(s)+1,c=sampleCalc(s,n>1?A[n-2]:null);
         return '<button class="smp-ti" data-smp="'+s.id+'"><span class="dot'+(n===1?' first':'')+'"></span><div class="h"><b>'+sampleName(n)+'</b><span>'+fdShort(s.t)+'</span></div>'+
           '<div class="v"><div><small>Peso médio</small><b>'+(c.mean!=null?nf1(c.mean)+' g':'—')+'</b></div><div><small>n</small><b>'+(c.n||'—')+'</b></div><div><small>Biomassa</small><b>'+(c.bio!=null?nf1(c.bio)+' kg':'—')+'</b></div><div><small>Crescimento</small><b class="'+(c.gDay==null?'':c.gDay>=0?'good':'bad')+'">'+(c.gDay!=null?(c.gDay>=0?'+':'')+nf1(c.gDay,2)+' g/d':'—')+'</b></div></div>'+
-          (s.dead||s.obs?'<div class="o">'+(s.dead?s.dead+' mortos ('+nf1(c.mort,1)+'%)':'')+(s.dead&&s.obs?' · ':'')+esc(s.obs||"")+'</div>':'')+'</button>'}).join("")+'</div>'}).join("")
+          (function(){var x=[];if(c.flMean!=null)x.push("Furca "+nf1(c.flMean)+" cm");if(c.tlMean!=null)x.push("Total "+nf1(c.tlMean)+" cm");if(c.k!=null)x.push("K "+nf1(c.k,2));if(c.nF||c.nM)x.push(c.nF+" F · "+c.nM+" M");if(s.temp!=null)x.push(nf1(s.temp)+" °C");return x.length?'<div class="o">'+x.join(" · ")+'</div>':""})()+(s.dead||s.obs?'<div class="o">'+(s.dead?s.dead+' mortos ('+nf1(c.mort,1)+'%)':'')+(s.dead&&s.obs?' · ':'')+esc(s.obs||"")+'</div>':'')+'</button>'}).join("")+'</div>'}).join("")
     :'<p class="empty">Ainda não há amostragens neste tanque.</p>');
   openSheet("Amostragens · "+esc(BYID[id].label),L.length?L.length+(L.length===1?" amostragem":" amostragens"):"",body,function(m){
     if($("sl-new"))$("sl-new").onclick=function(){openSample(id,null)};
@@ -1338,53 +1348,85 @@ function openSamples(id){
   });
 }
 function openSample(id,sid){
-  var td=tankData(id),isNew=!sid,orgs=sampleOrgs(id);
-  var S=isNew?{id:newId("s"),t:Date.now(),org:orgs[0]||"",w:[]}:clean((td.samples||[]).filter(function(x){return x.id===sid})[0]||{});
+  var td=tankData(id),isNew=!sid,orgs=sampleOrgs(id),sp0=tankSpecies(id),isImta=id==="IMTA";
+  var S=isNew?{id:newId("s"),t:Date.now(),org:orgs[0]||sp0||(isImta?"":"Peixe"),w:[]}:clean((td.samples||[]).filter(function(x){return x.id===sid})[0]||{});
   if(!S.id){toast("Amostragem não encontrada");return}
-  if(isNew&&S.org){var pv=prevSample(id,S);if(pv&&pv.nTotal)S.nTotal=Math.max(0,pv.nTotal)}
+  var pv0=isNew&&S.org?prevSample(id,S):null;
+  if(pv0){["nTotal","lote","anP","anD"].forEach(function(k){if(pv0[k]!=null&&S[k]==null)S[k]=pv0[k]})}
+  var IND=indOf(S).map(function(x){return {w:x.w,fl:x.fl,tl:x.tl,obs:x.obs||""}});
   function v(x){return x==null?"":String(x).replace(".",",")}
   function T(idr,label,big){return '<div class="smp-k'+(big?' big':'')+'"><small>'+label+'</small><b id="'+idr+'">—</b></div>'}
-  var allOrgs=orgs.concat(SAMPLE_ORGS.filter(function(o){return orgs.indexOf(o)<0}));
+  var base=isImta?SAMPLE_ORGS:[sp0||"Peixe"];
+  var allOrgs=orgs.concat(base.filter(function(o){return o&&orgs.indexOf(o)<0}));
+  function F(idf,label,val,ph,mode,cls){return '<div class="field'+(cls?' '+cls:'')+'"><label class="lbl" for="'+idf+'">'+label+'</label><input id="'+idf+'" '+(mode?'inputmode="'+mode+'" ':'')+'autocomplete="off" placeholder="'+(ph||"")+'" value="'+esc(v(val))+'"></div>'}
   var body='<div class="smpform">'+
     '<div class="smp-hdr"><div><b id="s-name">—</b><span id="s-sub"></span></div><input id="s-date" type="date" value="'+dateVal(S.t)+'" max="'+todayKey()+'" aria-label="Data da amostragem"></div>'+
-    '<div class="lbl" style="margin-top:12px">Organismo</div><div class="smp-orgs" id="s-orgs">'+allOrgs.map(function(o){return '<button type="button" class="tkc'+(o===S.org?' on':'')+'" data-org="'+esc(o)+'">'+esc(o)+'</button>'}).join("")+
+    '<div class="lbl" style="margin-top:12px">'+(isImta?'Organismo':'Espécie')+'</div><div class="smp-orgs" id="s-orgs">'+allOrgs.map(function(o){return '<button type="button" class="tkc'+(o===S.org?' on':'')+'" data-org="'+esc(o)+'">'+esc(o)+'</button>'}).join("")+
       '<input id="s-org" maxlength="40" placeholder="Outro…" value="'+(allOrgs.indexOf(S.org)<0?esc(S.org||""):"")+'"></div>'+
-    '<div class="lbl" style="margin-top:14px">Peso de cada indivíduo (g)</div>'+cntBoxHTML("s-w",S.w||[],"Peso (g) e Enter",1)+
+    '<div class="formgrid smp-meta">'+F("s-lote","Lote",S.lote,"","","")+F("s-age","Idade",S.age,"Ex.: 2 anos","","")+F("s-nt","Nº no tanque",S.nTotal,"","numeric","")+F("s-dead","Mortos",S.dead,"desde a anterior","numeric","")+'</div>'+
+    '<div class="formgrid smp-meta3">'+F("s-anp","Anestesia",S.anP,"Produto","","")+F("s-and","Dose (ppm)",S.anD,"Ex.: 500","decimal","")+F("s-temp","Temp. água (°C)",S.temp,"Ex.: 24,5","decimal","")+'</div>'+
+    '<div class="lbl" style="margin-top:14px;display:flex;justify-content:space-between;align-items:baseline">Indivíduos <small id="s-indn" style="text-transform:none;letter-spacing:0"></small></div>'+
+    '<div class="ind-wrap"><table class="indt"><thead><tr><th>Nº</th><th>Peso<small>g</small></th><th>Furca<small>cm</small></th><th>Total<small>cm</small></th><th>Obs./deform.</th></tr></thead><tbody id="ind-b"></tbody></table></div>'+
+    (readOnly?'':'<div class="ind-quick"><span>Obs.:</span>'+["F","M","F?","M?","Deformação","Escoliose"].map(function(q){return '<button type="button" class="tkc" data-q="'+q+'">'+q+'</button>'}).join("")+'</div>')+
     '<details class="smp-batch"'+(S.batchG?' open':'')+'><summary>Pesaram em conjunto?</summary><div class="formgrid">'+
       '<div class="field"><label class="lbl" for="s-bg">Peso total (g)</label><input id="s-bg" inputmode="decimal" value="'+v(S.batchG)+'"></div>'+
       '<div class="field"><label class="lbl" for="s-bn">Nº de indivíduos</label><input id="s-bn" inputmode="numeric" value="'+v(S.batchN)+'"></div></div></details>'+
-    '<div class="formgrid" style="margin-top:10px"><div class="field"><label class="lbl" for="s-nt">Nº no tanque</label><input id="s-nt" inputmode="numeric" value="'+v(S.nTotal)+'"></div>'+
-      '<div class="field"><label class="lbl" for="s-dead">Mortos <small>(desde a anterior)</small></label><input id="s-dead" inputmode="numeric" value="'+v(S.dead)+'"></div></div>'+
-    '<div class="smp-res">'+T("s-rmean","Peso médio",1)+T("s-rbio","Biomassa",1)+T("s-rgr","Crescimento",1)+T("s-rn","Amostrados")+T("s-rsd","Desvio · CV")+T("s-rmm","Mín · máx")+T("s-rmort","Mortalidade")+T("s-rsgr","TCE")+'</div>'+
-    '<div class="field" style="margin-top:10px"><label class="lbl" for="s-obs">Observações</label><textarea id="s-obs" maxlength="400" style="min-height:50px">'+esc(S.obs||"")+'</textarea></div>'+
+    '<div class="smp-res">'+T("s-rmean","Peso médio",1)+T("s-rbio","Biomassa",1)+T("s-rgr","Crescimento",1)+T("s-rfl","Comp. furca")+T("s-rtl","Comp. total")+T("s-rk","Fator K")+T("s-rn","Amostrados")+T("s-rsd","Desvio · CV")+T("s-rmm","Mín · máx")+T("s-rsex","Sexo F · M · ?")+T("s-rdef","Com obs./deform.")+T("s-rmort","Mortalidade")+T("s-rsgr","TCE")+'</div>'+
+    '<div class="field" style="margin-top:10px"><label class="lbl" for="s-obs">Observações gerais</label><textarea id="s-obs" maxlength="400" style="min-height:50px">'+esc(S.obs||"")+'</textarea></div>'+
     (readOnly?'':'<div class="row esave"><button class="btn smp" id="s-save" style="flex:1;justify-content:center">Guardar</button>'+(isNew?'':'<button class="btn ghost" id="s-del">Apagar</button>')+'</div>')+
-    '<details class="eproto"><summary>Fórmulas</summary><ul><li><b>Peso médio</b> = soma dos pesos ÷ nº (ou peso total ÷ nº)</li><li><b>Biomassa</b> = peso médio × nº no tanque</li><li><b>Mortalidade</b> = mortos ÷ (vivos + mortos) × 100</li><li><b>Crescimento</b> = (peso médio − peso médio anterior) ÷ dias</li><li><b>TCE</b> = (ln peso − ln peso anterior) ÷ dias × 100</li></ul></details></div>';
+    '<details class="eproto"><summary>Fórmulas</summary><ul><li><b>Peso médio</b> = soma dos pesos ÷ nº (ou peso total ÷ nº)</li><li><b>Biomassa</b> = peso médio × nº no tanque</li><li><b>Fator K</b> = 100 × peso ÷ comprimento³ (comprimento à furca; se não houver, o total)</li><li><b>Sexo</b>: obs. começadas por F ou M (com "?" contam como incertos)</li><li><b>Mortalidade</b> = mortos ÷ (vivos + mortos) × 100</li><li><b>Crescimento</b> = (peso médio − anterior) ÷ dias · <b>TCE</b> = (ln peso − ln anterior) ÷ dias × 100</li></ul></details></div>';
   openSheet(isNew?"Nova amostragem · "+esc(BYID[id].label):"Amostragem · "+esc(BYID[id].label),"",body,function(m){
-    if(readOnly)m.querySelectorAll("input,textarea,.smp-orgs button").forEach(function(i){i.disabled=true});
+    var tb=$("ind-b"),lastObs=null;
+    function rowHTML(i){var x=IND[i]||{};function c(k,mode,ph){return '<td><input data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+'autocomplete="off" enterkeyhint="next" value="'+esc(k==="obs"?(x.obs||""):v(x[k]))+'"'+(readOnly?' disabled':'')+'></td>'}
+      return '<tr><td class="n">'+(i+1)+'</td>'+c("w","decimal")+c("fl","decimal")+c("tl","decimal")+c("obs","")+'</tr>'}
+    function ensureTail(){var last=IND[IND.length-1];if(!IND.length||(last&&(last.w||last.fl||last.tl||(last.obs||"").trim()))){IND.push({obs:""});tb.insertAdjacentHTML("beforeend",rowHTML(IND.length-1))}}
+    tb.innerHTML=IND.map(function(_,i){return rowHTML(i)}).join("");if(!readOnly){ensureTail();if(IND.length<5)while(IND.length<5){IND.push({obs:""});tb.insertAdjacentHTML("beforeend",rowHTML(IND.length-1))}}
+    function pnum(x){x=String(x).replace(",",".").trim();if(!x)return null;var n=parseFloat(x);return isFinite(n)?n:null}
+    tb.addEventListener("input",function(e){var t=e.target;if(!t.dataset.c)return;var r=+t.dataset.r;IND[r]=IND[r]||{obs:""};if(t.dataset.c==="obs")IND[r].obs=t.value;else IND[r][t.dataset.c]=pnum(t.value);if(r===IND.length-1)ensureTail();show()});
+    tb.addEventListener("focusin",function(e){if(e.target.dataset.c==="obs")lastObs=e.target;else if(e.target.dataset.c)lastObs=tb.querySelector('[data-r="'+e.target.dataset.r+'"][data-c="obs"]')});
+    var ORD=["w","fl","tl","obs"];
+    tb.addEventListener("keydown",function(e){if(e.key!=="Enter")return;var t=e.target;if(!t.dataset.c)return;e.preventDefault();var r=+t.dataset.r,ci=ORD.indexOf(t.dataset.c);
+      var nr=ci<3?r:r+1,nc=ci<3?ORD[ci+1]:"w";ensureTail();var n=tb.querySelector('[data-r="'+nr+'"][data-c="'+nc+'"]');if(n){n.focus();n.select&&n.select()}});
+    m.querySelectorAll(".ind-quick [data-q]").forEach(function(b){b.addEventListener("pointerdown",function(e){e.preventDefault()});b.onclick=function(){var el=lastObs;if(!el){var k=IND.length-1;while(k>0&&!(IND[k-1].w||IND[k-1].fl||IND[k-1].tl))k--;el=tb.querySelector('[data-r="'+Math.max(0,k-1)+'"][data-c="obs"]')}if(!el)return;
+      var q=b.dataset.q,cur=el.value.trim();el.value=/^(F|M)\??$/.test(q)?(q+(cur.replace(/^(F|M|N)\s*\??/i,"").trim()?" "+cur.replace(/^(F|M|N)\s*\??/i,"").trim():"")):(cur?cur+" ":"")+q.toLowerCase();
+      el.dispatchEvent(new Event("input",{bubbles:true}));el.focus()}});
     function num(x){var el=$(x);if(!el)return null;var s=String(el.value).replace(",",".").trim();if(s==="")return null;var n=parseFloat(s);return isFinite(n)?n:null}
     function read(){var d=$("s-date").value;if(d){var keep=new Date(S.t),nd=new Date(d+"T00:00:00");nd.setHours(keep.getHours(),keep.getMinutes());S.t=nd.getTime()}
       var typed=$("s-org").value.trim(),on=m.querySelector(".smp-orgs .tkc.on");S.org=typed||(on?on.dataset.org:"");
-      S.w=cntGet("s-w");S.batchG=num("s-bg");S.batchN=num("s-bn");S.nTotal=num("s-nt");S.dead=num("s-dead");S.obs=$("s-obs").value.trim()}
+      var I=IND.filter(function(x){return x&&(x.w>0||x.fl>0||x.tl>0||(x.obs||"").trim())}).map(function(x){var o={};if(x.w>0)o.w=x.w;if(x.fl>0)o.fl=x.fl;if(x.tl>0)o.tl=x.tl;if((x.obs||"").trim())o.obs=x.obs.trim();return o});
+      S.ind=I;S.w=I.map(function(x){return x.w}).filter(function(x){return x>0});
+      S.batchG=num("s-bg");S.batchN=num("s-bn");S.nTotal=num("s-nt");S.dead=num("s-dead");S.obs=$("s-obs").value.trim();
+      S.lote=$("s-lote").value.trim()||null;S.age=$("s-age").value.trim()||null;S.anP=$("s-anp").value.trim()||null;S.anD=num("s-and");S.temp=num("s-temp")}
     function show(){read();var p=prevSample(id,S),c=sampleCalc(S,p),n=S.org?sampleNo(id,S):0;function set(i,t,cls){var e=$(i);if(e){e.textContent=t;e.className=cls||""}}
-      set("s-name",S.org?sampleName(n):"Escolha o organismo");$("s-sub").textContent=S.org?" · "+S.org+(p?" · anterior: "+fdShort(p.t):""):"";
-      set("s-rmean",c.mean!=null?nf1(c.mean,2)+" g":"—");set("s-rbio",c.bio!=null?nf1(c.bio,2)+" kg":"—");
+      set("s-name",S.org?sampleName(n):(isImta?"Escolha o organismo":"Escolha a espécie"));$("s-sub").textContent=S.org?" · "+S.org+(p?" · anterior: "+fdShort(p.t):""):"";
+      $("s-indn").textContent=c.nInd?c.nInd+(c.nInd===1?" indivíduo":" indivíduos"):"";
+      set("s-rmean",c.mean!=null?nf1(c.mean,1)+" g":"—");set("s-rbio",c.bio!=null?nf1(c.bio,2)+" kg":"—");
       set("s-rgr",c.gDay!=null?(c.gain>=0?"+":"")+nf1(c.gDay,2)+" g/dia":(n<=1?"inicial":"—"),c.gDay==null?"":c.gDay>=0?"good":"bad");
-      set("s-rn",c.n?String(c.n):"—");set("s-rsd",c.sd!=null?nf1(c.sd,1)+" g · "+nf1(c.cv,0)+"%":"—");set("s-rmm",c.min!=null?nf1(c.min)+" · "+nf1(c.max)+" g":"—");
+      set("s-rfl",c.flMean!=null?nf1(c.flMean,1)+" cm":"—");set("s-rtl",c.tlMean!=null?nf1(c.tlMean,1)+" cm":"—");set("s-rk",c.k!=null?nf1(c.k,2):"—");
+      set("s-rn",c.n?String(c.n):"—");set("s-rsd",c.sd!=null?nf1(c.sd,0)+" g · "+nf1(c.cv,0)+"%":"—");set("s-rmm",c.min!=null?nf1(c.min,0)+" · "+nf1(c.max,0)+" g":"—");
+      set("s-rsex",c.nF||c.nM||c.nU?c.nF+" · "+c.nM+" · "+c.nU:"—");set("s-rdef",c.def?String(c.def):"—");
       set("s-rmort",c.mort!=null?nf1(c.mort,1)+" %":"—");set("s-rsgr",c.sgr!=null?nf1(c.sgr,2)+" %/dia":"—");
     }
+    if(readOnly)m.querySelectorAll(".smpform input,.smpform textarea,.smp-orgs button").forEach(function(i){i.disabled=true});
     m.querySelectorAll(".smp-orgs [data-org]").forEach(function(b){b.onclick=function(){m.querySelectorAll(".smp-orgs .tkc").forEach(function(x){x.classList.toggle("on",x===b)});$("s-org").value="";
-      if(isNew){var pv=prevSample(id,{id:S.id,org:b.dataset.org,t:S.t});if(pv&&pv.nTotal&&!$("s-nt").value)$("s-nt").value=v(pv.nTotal)}show();var w=$("s-w");if(w)w.focus()}});
+      if(isNew){var pv=prevSample(id,{id:S.id,org:b.dataset.org,t:S.t});if(pv&&pv.nTotal&&!$("s-nt").value)$("s-nt").value=v(pv.nTotal)}show()}});
     $("s-org").addEventListener("input",function(){if(this.value.trim())m.querySelectorAll(".smp-orgs .tkc").forEach(function(x){x.classList.remove("on")})});
-    cntBind(m,show);m.querySelector(".smpform").addEventListener("input",show);m.querySelector(".smpform").addEventListener("change",show);show();
-    if($("s-save"))$("s-save").onclick=function(){read();if(!S.org){toast("Escolha o organismo");return}
-      var c0=sampleCalc(S,null);if(c0.mean==null&&!S.obs&&S.dead==null){toast("Introduza pelo menos os pesos");$("s-w").focus();return}
+    m.querySelector(".smpform").addEventListener("input",show);m.querySelector(".smpform").addEventListener("change",show);show();
+    if($("s-save"))$("s-save").onclick=function(){read();if(!S.org){toast(isImta?"Escolha o organismo":"Indique a espécie");return}
+      var c0=sampleCalc(S,null);if(c0.mean==null&&!c0.nInd&&!S.obs&&S.dead==null){toast("Introduza pelo menos um indivíduo");var f0=tb.querySelector("input");if(f0)f0.focus();return}
       S.by=me?me.name:"";S.upd=Date.now();var t2=tankData(id),A=(t2.samples||[]).filter(function(x){return x.id!==S.id});A.push(clean(S));A.sort(function(a,b){return a.t-b.t});t2.samples=A.slice(-200);t2.updatedAt=Date.now();
       var n=sampleNo(id,S),c=sampleCalc(S,prevSample(id,S));if(isNew)logTo(t2,sampleName(n)+" de "+S.org+" ("+fdShort(S.t)+")"+(c.mean!=null?": peso médio "+nf1(c.mean)+" g":"")+(c.n?", n="+c.n:""));
+      sampleToFicha(id,S,c);
       persist(BYID[id].label+": "+sampleName(n).toLowerCase()+" de "+S.org+" guardada");openSamples(id);renderPanel()};
     if($("s-del"))$("s-del").onclick=function(){var b=this;if(!b.dataset.c){b.dataset.c=1;b.textContent="Confirmar?";b.style.color="var(--alert)";return}
-      var t2=tankData(id),old=t2.samples;t2.samples=(t2.samples||[]).filter(function(x){return x.id!==S.id});persist("Amostragem apagada",{label:"Anular",fn:function(){tankData(id).samples=old;persist(null);renderPanel()}});openSamples(id);renderPanel()};
+      var t2=tankData(id),old=t2.samples;t2.samples=(t2.samples||[]).filter(function(x){return x.id!==S.id});sampleToFicha(id,S,null);persist("Amostragem apagada",{label:"Anular",fn:function(){tankData(id).samples=old;persist(null);renderPanel()}});openSamples(id);renderPanel()};
   });
 }
+/* A amostragem passa para a ficha do tanque (crescimento): peso médio e comprimento total médio (ou à furca) */
+function sampleToFicha(id,S,c){var f=state.fichas&&state.fichas[id];if(!f||id==="IMTA")return;var key="s_"+S.id;
+  f.pesagens=(f.pesagens||[]).filter(function(x){return x.id!==key});
+  if(c&&c.mean!=null){var L=c.tlMean!=null?c.tlMean:c.flMean;f.pesagens.push({id:key,t:S.t,weight:Math.round(c.mean*10)/10,length:L!=null?Math.round(L*10)/10:null,n:c.n||null,by:S.by||""})}
+  f.updatedAt=Date.now()}
 
 /* ================= Separador: FICHAS (informação pública do peixe por tanque) ================= */
 var FICHA_TANKS=TANKS.filter(function(t){return t.group==="R"}).sort(natural);
