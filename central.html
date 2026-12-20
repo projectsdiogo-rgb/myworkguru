@@ -103,6 +103,18 @@ td.tk{font-weight:700}
 .auth .f{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}.auth label{font-size:12px;font-weight:600;color:var(--muted)}
 .auth .err{color:var(--alert);font-size:13px;min-height:18px;margin:4px 0}
 @media (max-width:860px){.app{grid-template-columns:1fr}aside.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.side .nav-h,.side .foot{display:none}.nav{width:auto}}
+.rp-pick{padding:12px 14px;display:flex;flex-direction:column;gap:8px}.rp-g{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rp-g>span{width:130px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.rp-t{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:9px;padding:6px 12px;font:600 13.5px inherit;cursor:pointer;min-width:48px}.rp-t:hover{border-color:var(--accent)}.rp-t.on{background:var(--accent);border-color:var(--accent);color:#fff}.rp-t.sp{box-shadow:inset 0 -3px 0 #e0559a}
+.rp-head{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:14px}.rp-k{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.rp-k span{display:block;font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}.rp-k b{font-size:15px}
+.rp-tw{max-height:70vh}table.rp{font-size:12.5px}table.rp th{white-space:nowrap}table.rp thead tr:first-child th{text-align:center;color:#fff;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;position:sticky;top:0;z-index:3}
+table.rp thead tr:nth-child(2) th{top:31px}
+.rp .g0{background:#4a6cc9}.rp .g1{background:#2b2633}.rp .g2{background:#4a6cc9}.rp .g3{background:#e8603c}.rp .g4{background:#2f8f5b}
+table.rp td{padding:5px 8px;border-right:1px solid var(--line)}table.rp td.d{font-weight:700;text-align:center;background:color-mix(in srgb,#8ea9db 30%,var(--surface));position:sticky;left:0;z-index:1}
+table.rp td.tx{white-space:normal;min-width:170px;max-width:280px}table.rp td.ok{text-align:center;color:#2f8f5b;font-weight:800;min-width:0}
+table.rp tr.low td:nth-child(3),table.rp tr.low td:nth-child(4){color:#c0392b;font-weight:700}table.rp tr.egg td.d{box-shadow:inset 3px 0 0 #e0559a}
+table.rp tfoot td{font-weight:700;background:color-mix(in srgb,#b4c6e7 40%,var(--surface));position:sticky;bottom:0}
+#rm{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:600 14px inherit}
+body.is-repro .top .grp{display:none}
 </style>
 </head>
 <body>
@@ -173,11 +185,12 @@ const rateCls = (v, good, ok) => v == null ? "" : v >= good ? "good" : v >= ok ?
 
 /* ================= Estado ================= */
 const S = { tanks: {}, fichas: {}, feeds: [], diario: {}, moves: [], transfers: [], foods: null, ready: {} };
-const UI = Object.assign({ sec: "resumo", preset: "mes", from: "", to: "", grp: "", tank: "", q: "", sort: {}, oxyView: "lista", oxyParam: "o2", theme: null }, lsGet("mwg_central") || {});
+const UI = Object.assign({ sec: "repro", rTank: "", rMonth: "", preset: "mes", from: "", to: "", grp: "", tank: "", q: "", sort: {}, oxyView: "lista", oxyParam: "o2", theme: null }, lsGet("mwg_central") || {});
 let me = null, unsubs = [], periodUnsubs = [], loadedFrom = null;
-function saveUI() { lsSet("mwg_central", { sec: UI.sec, preset: UI.preset, from: UI.from, to: UI.to, grp: UI.grp, tank: UI.tank, oxyView: UI.oxyView, oxyParam: UI.oxyParam, theme: UI.theme }); }
+function saveUI() { lsSet("mwg_central", { v2: 1, rTank: UI.rTank, rMonth: UI.rMonth, sec: UI.sec, preset: UI.preset, from: UI.from, to: UI.to, grp: UI.grp, tank: UI.tank, oxyView: UI.oxyView, oxyParam: UI.oxyParam, theme: UI.theme }); }
 function applyTheme() { const t = UI.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); document.documentElement.dataset.theme = t; }
 applyTheme();
+if (!(lsGet("mwg_central") || {}).v2) UI.sec = "repro";
 
 function setPreset(p) {
   const now = new Date(), y = now.getFullYear(), m = now.getMonth();
@@ -206,9 +219,10 @@ function startData() {
 }
 /* Registos diários, movimentos de ração e transferências: só o período escolhido (poupa leituras) */
 function loadPeriod(force) {
-  if (!force && loadedFrom && UI.from >= loadedFrom) return;
-  periodUnsubs.forEach(u => u()); periodUnsubs = []; loadedFrom = UI.from; S.ready.period = 0;
-  const from = UI.from, t0 = dayStart(from);
+  const want = UI.sec === "repro" && UI.rMonth && UI.rMonth + "-01" < UI.from ? UI.rMonth + "-01" : UI.from;
+  if (!force && loadedFrom && want >= loadedFrom) return;
+  periodUnsubs.forEach(u => u()); periodUnsubs = []; loadedFrom = want; S.ready.period = 0;
+  const from = want, t0 = dayStart(from);
   periodUnsubs.push(FB.onSnapshot(FB.query(FB.collection(FB.db, "diario"), FB.where("d", ">=", from)), s => { S.diario = {}; s.forEach(d => { const x = d.data(); if (x.d) S.diario[x.d] = x; }); S.ready.period = 1; render(); }, e => console.warn(e)));
   periodUnsubs.push(FB.onSnapshot(FB.query(FB.collection(FB.db, "feedMoves"), FB.where("t", ">=", t0)), s => { S.moves = s.docs.map(d => Object.assign({ id: d.id }, d.data())); render(); }, e => console.warn(e)));
   periodUnsubs.push(FB.onSnapshot(FB.query(FB.collection(FB.db, "transfers"), FB.where("t", ">=", t0)), s => { S.transfers = s.docs.map(d => Object.assign({ id: d.id }, d.data())); render(); }, e => console.warn(e)));
@@ -217,17 +231,18 @@ function loadPeriod(force) {
 /* ================= Secções: cada uma devolve colunas + linhas (o que se vê é o que se exporta) ================= */
 const C = (k, label, o) => Object.assign({ k, label }, o || {});
 const SECTIONS = [
-  { k: "resumo", label: "Resumo", grp: "Geral", icon: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>' },
-  { k: "atividade", label: "Atividade", grp: "Geral", icon: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>' },
-  { k: "oxigenio", label: "Oxigénio e temperatura", grp: "Registos diários", icon: '<circle cx="8" cy="15" r="4"/><circle cx="16.5" cy="8.5" r="3"/><circle cx="18" cy="17" r="1.6"/>' },
-  { k: "alimentacao", label: "Alimentação", grp: "Registos diários", icon: '<circle cx="7" cy="8" r="1.6"/><circle cx="13" cy="6" r="1.6"/><circle cx="10" cy="13" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="13" cy="18" r="1.6"/>' },
-  { k: "limpezas", label: "Limpezas", grp: "Tanques", icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
-  { k: "tratamentos", label: "Tratamentos", grp: "Tanques", icon: '<path d="M10 2v7.5L4.5 19A2 2 0 0 0 6.2 22h11.6a2 2 0 0 0 1.7-3L14 9.5V2M8.5 2h7M7 16h10"/>' },
-  { k: "posturas", label: "Posturas e ovos", grp: "Tanques", icon: '<ellipse cx="8.5" cy="14" rx="4.5" ry="5.5"/><ellipse cx="16.5" cy="8.5" rx="3.5" ry="4.5"/><ellipse cx="17" cy="18.5" rx="2.5" ry="3"/>' },
-  { k: "amostragens", label: "Amostragens", grp: "Tanques", icon: '<path d="M9 3h6M10 3v6L4.5 19A2 2 0 0 0 6.3 22h11.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7 15h10"/>' },
-  { k: "pesagens", label: "Pesagens", grp: "Tanques", icon: '<path d="M6 7h12l2 13H4z"/><circle cx="12" cy="5" r="2"/>' },
-  { k: "transferencias", label: "Transferências", grp: "Tanques", icon: '<path d="M7 7h13l-4-4M17 17H4l4 4"/>' },
-  { k: "stock", label: "Stock de rações", grp: "Stock", icon: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>' },
+  { k: "repro", label: "Tanques reprodutores", grp: "Controlo", icon: '<ellipse cx="8.5" cy="14" rx="4.5" ry="5.5"/><ellipse cx="16.5" cy="8.5" rx="3.5" ry="4.5"/><ellipse cx="17" cy="18.5" rx="2.5" ry="3"/>' },
+  { k: "transferencias", label: "Transferências", grp: "Controlo", icon: '<path d="M7 7h13l-4-4M17 17H4l4 4"/>' },
+  { k: "amostragens", label: "Amostragens", grp: "Controlo", icon: '<path d="M9 3h6M10 3v6L4.5 19A2 2 0 0 0 6.3 22h11.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7 15h10"/>' },
+  { k: "stock", label: "Stock de rações", grp: "Controlo", icon: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>' },
+  { k: "resumo", label: "Resumo", grp: "Consulta", icon: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>' },
+  { k: "atividade", label: "Atividade", grp: "Consulta", icon: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>' },
+  { k: "oxigenio", label: "Oxigénio e temperatura", grp: "Consulta", icon: '<circle cx="8" cy="15" r="4"/><circle cx="16.5" cy="8.5" r="3"/><circle cx="18" cy="17" r="1.6"/>' },
+  { k: "alimentacao", label: "Alimentação", grp: "Consulta", icon: '<circle cx="7" cy="8" r="1.6"/><circle cx="13" cy="6" r="1.6"/><circle cx="10" cy="13" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="13" cy="18" r="1.6"/>' },
+  { k: "limpezas", label: "Limpezas", grp: "Consulta", icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
+  { k: "tratamentos", label: "Tratamentos", grp: "Consulta", icon: '<path d="M10 2v7.5L4.5 19A2 2 0 0 0 6.2 22h11.6a2 2 0 0 0 1.7-3L14 9.5V2M8.5 2h7M7 16h10"/>' },
+  { k: "posturas", label: "Posturas e ovos", grp: "Consulta", icon: '<ellipse cx="8.5" cy="14" rx="4.5" ry="5.5"/><ellipse cx="16.5" cy="8.5" rx="3.5" ry="4.5"/>' },
+  { k: "pesagens", label: "Pesagens", grp: "Consulta", icon: '<path d="M6 7h12l2 13H4z"/><circle cx="12" cy="5" r="2"/>' },
 ];
 const ICO = (p) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 
@@ -392,6 +407,115 @@ function exportWorkFormat() {
   });
   download(sheets, "Registos_diarios_" + month + ".xlsx");
 }
+/* ================= Tanques reprodutores: tudo junto por tanque e por mês (formato do Excel do trabalho) ================= */
+const REPRO_GROUPS = ["R", "PP"];
+const reproTanks = () => TANKS.filter(t => REPRO_GROUPS.includes(t.group)).sort((a, b) => a.ord - b.ord);
+const lotOf = (L) => { const c = eggCalc(L); return c; };
+function reproData(id, month) {
+  const td = S.tanks[id] || {}, f = S.fichas[id] || {}, mp = month.split("-"), Y = +mp[0], M = +mp[1], dim = new Date(Y, M, 0).getDate();
+  const m0 = new Date(Y, M - 1, 1).getTime(), m1 = new Date(Y, M, 1).getTime() - 1, now = Date.now();
+  const byDay = {}; Object.values(S.diario).forEach(d => { if (d.d && d.d.slice(0, 7) === month) byDay[+d.d.slice(8, 10)] = d; });
+  const dayOf = (t) => { const d = new Date(t); return d.getFullYear() === Y && d.getMonth() === M - 1 ? d.getDate() : 0; };
+  /* alimentos usados no mês neste tanque, pela ordem da lista da app */
+  const used = {}; Object.values(byDay).forEach(d => { const it = alItems((d.al || {})[id]); Object.keys(it).forEach(k => used[k] = (used[k] || 0) + it[k]); });
+  const order = (S.foods || []).filter(x => x && x !== "—");
+  const foods = order.filter(x => used[x]).concat(Object.keys(used).filter(x => !order.includes(x)));
+  const mainFood = Object.keys(used).sort((a, b) => used[b] - used[a])[0] || "";
+  /* tratamentos, limpezas, transferências, amostragens, desovas e recolhas por dia */
+  const D = {}; const day = (n) => D[n] = D[n] || { trat: [], obs: [], obs2: [], lots: [], clean: false, dead: 0 };
+  ((td.treatments || []).concat(td.treat ? [td.treat] : [])).forEach(x => { const n = x.start && dayOf(x.start); if (n) day(n).trat.push([x.product, x.dose, x.qty != null ? (x.qty >= 1000 ? nf(x.qty / 1000, 2) + " L" : nf(x.qty, 0) + " mL") : ""].filter(Boolean).join(" ")); });
+  (td.cleans || []).forEach(t => { const n = t && dayOf(t); if (n) day(n).clean = true; });
+  const lbl = (x) => BYID[x] ? BYID[x].label : x;
+  S.transfers.forEach(x => { const n = dayOf(x.t); if (!n) return; const q = x.qty ? x.qty + " " : "", spx = x.species ? x.species.toLowerCase() + (x.qty > 1 && /[aeiou]$/.test(x.species) ? "s" : "") + " " : "";
+    if (x.to === id) day(n).obs.push("entrada de " + q + spx + "do " + lbl(x.from));
+    else if (x.from === id) day(n).obs.push(q + spx + "transferido" + (x.qty > 1 ? "s" : "") + " para " + (x.to ? lbl(x.to) : (OUTL[x.out] || "fora") + (x.outDetail ? " (" + x.outDetail + ")" : ""))); });
+  const samples = (td.samples || []).slice().sort((a, b) => a.t - b.t);
+  samples.forEach(s => { const n = dayOf(s.t); if (!n) return; const c = sampleCalc(s, null); if (s.dead) day(n).dead += s.dead; day(n).obs2.push("Amostragem" + (c.mean != null ? ": peso médio " + nf(c.mean, 0) + " g" : "") + (c.n ? " (n=" + c.n + ")" : "")); });
+  if (td.spawn && td.spawn.since) { const n = dayOf(td.spawn.since); if (n) day(n).obs2.push("Início da desova"); }
+  (td.spawns || []).forEach(sp2 => { let n = dayOf(sp2.start); if (n) day(n).obs2.push("Início da desova"); n = dayOf(sp2.end); if (n) day(n).obs2.push("Fim da desova"); });
+  const lotsAll = (td.eggLots || []).slice().sort((a, b) => a.t - b.t);
+  lotsAll.forEach((L, i) => { const n = dayOf(L.t); if (n) day(n).lots.push([i + 1, L]); });
+  /* nº de indivíduos: o da ficha (atual), recuado com as transferências posteriores */
+  const cnt0 = f.count != null && f.count !== "" ? +f.count : null;
+  const nInd = (n) => { const end = new Date(Y, M - 1, n, 23, 59, 59).getTime(); if (cnt0 == null || end > now + 864e5) return null; let c = cnt0;
+    S.transfers.forEach(x => { if (x.t > end && x.qty) { if (x.to === id) c -= x.qty; if (x.from === id) c += x.qty; } }); return Math.max(0, c); };
+  const rows = [];
+  for (let n = 1; n <= dim; n++) {
+    const dd = byDay[n] || {}, r = (dd.r || {})[id] || {}, it = alItems((dd.al || {})[id]), X = D[n] || { trat: [], obs: [], obs2: [], lots: [], clean: false, dead: 0 };
+    const row = { dia: n, nInd: nInd(n), o2: r.o2 ?? null, sat: r.sat ?? null, temp: r.temp ?? null, food: {}, trat: X.trat.join("; "), mort: X.dead || null, obs: X.obs.join("; "), obs2: X.obs2.join("; "), clean: X.clean ? "✓" : "" };
+    foods.forEach(fd => row.food[fd] = it[fd] || null);
+    if (X.lots.length) { let gV = 0, gI = 0, hasV = false, hasI = false, ovosV = 0, hasOV = false, gInc = 0, hasInc = false, esp = 0, hasE = false, lar = 0, hasL = false; const lupa = [], epg = [], ecl = [], sob = [];
+      X.lots.forEach(([k, L]) => { const c = lotOf(L); if (L.gV != null) { gV += +L.gV; hasV = true; } if (L.gI != null) { gI += +L.gI; hasI = true; } if (c.viabLupa != null) lupa.push(c.viabLupa); const e = c.epg != null ? c.epg : (L.epg != null ? +L.epg : null); if (e != null) epg.push(e);
+        if (c.ovosV != null) { ovosV += c.ovosV; hasOV = true; } if (c.gInc != null) { gInc += c.gInc; hasInc = true; } if (c.esperadas != null) { esp += c.esperadas; hasE = true; } if (c.tEcl != null) ecl.push(c.tEcl); if (c.larvas != null) { lar += c.larvas; hasL = true; } if (c.tSob != null) sob.push(c.tSob); });
+      const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, tot = (hasV || hasI) ? gV + gI : null;
+      Object.assign(row, { pN: X.lots.map(x => x[0]).join(", "), gV: hasV ? gV : null, gI: hasI ? gI : null, gT: tot, viab: tot ? gV / tot * 100 : null, lupa: avg(lupa), epg: avg(epg), ovosV: hasOV ? ovosV : null, gInc: hasInc ? gInc : null, esp: hasE ? esp : null, ecl: avg(ecl), lar: hasL ? lar : null, sob: avg(sob) });
+    }
+    rows.push(row);
+  }
+  const lastS = samples.filter(s => s.t <= m1).pop() || null, lc = lastS ? sampleCalc(lastS, null) : null;
+  const head = { tank: BYID[id].label, sp: f.sci || f.species || td.species || "", lote: f.lote || (lastS && lastS.lote) || "", lastS: lastS ? lastS.t : null, wMean: lc && lc.mean, lMean: lc && (lc.tlMean != null ? lc.tlMean : lc.flMean), bio: lc && lc.mean != null && lastS.nTotal ? lc.mean * lastS.nTotal : null, food: mainFood, month: MES_L[M - 1].charAt(0).toUpperCase() + MES_L[M - 1].slice(1) + " " + Y };
+  return { head, foods, rows, dim };
+}
+const PCOLS = [["pN", "Nº", 0], ["gV", "Viáveis (g)", 1], ["gI", "Inviáveis (g)", 1], ["gT", "Total (g)", 1], ["viab", "Viabilidade (%)", 1], ["lupa", "Viab. lupa (%)", 1], ["epg", "Ovos/g", 0], ["ovosV", "Ovos viáveis", 0], ["gInc", "Incubados (g)", 1], ["esp", "Larvas esperadas", 0], ["ecl", "Eclosão (%)", 1], ["lar", "Larvas", 0], ["sob", "Sobrevivência (%)", 1]];
+function reproColumns(R) {
+  return [["dia", "Dia", 0], ["nInd", "N.º Ind", 0], ["o2", "O2 mg/l", 1], ["sat", "O2 Sat %", 1], ["temp", "T.ºC", 1]]
+    .concat(R.foods.map(f => ["food:" + f, f, 0]))
+    .concat([["trat", "Tratamentos", "t"], ["mort", "Mortalidade", 0], ["obs", "Observações", "t"], ["obs2", "OBS", "t"]])
+    .concat(PCOLS).concat([["clean", "Limpo", "t"]]);
+}
+const rv = (r, k) => k.startsWith("food:") ? r.food[k.slice(5)] : r[k];
+function reproTotals(R) {
+  const t = { dia: "Total" }; ["o2", "sat", "temp"].forEach(k => { const a = R.rows.map(r => r[k]).filter(v => v != null); t[k] = a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; });
+  t.food = {}; R.foods.forEach(f => t.food[f] = R.rows.reduce((a, r) => a + (r.food[f] || 0), 0) || null);
+  ["gV", "gI", "gT", "ovosV", "gInc", "esp", "lar", "mort"].forEach(k => { const s = R.rows.reduce((a, r) => a + (r[k] || 0), 0); t[k] = s || null; });
+  t.viab = t.gT ? (t.gV || 0) / t.gT * 100 : null; ["lupa", "epg", "ecl", "sob"].forEach(k => { const a = R.rows.map(r => r[k]).filter(v => v != null); t[k] = a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; });
+  t.clean = R.rows.filter(r => r.clean).length || null; t.pN = R.rows.filter(r => r.pN).length ? R.rows.reduce((a, r) => a + (r.pN ? String(r.pN).split(",").length : 0), 0) + " recolhas" : "";
+  return t;
+}
+function reproSheet(id, month) {
+  const R = reproData(id, month), H = R.head, cols = reproColumns(R), nC = cols.length, L = (i) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const B = (v) => ({ v: v == null ? "" : v, s: 4 }), Bi = (v) => ({ v: v == null ? "" : v, s: 5 }), fill = (arr) => { while (arr.length < nC) arr.push(B("")); return arr; };
+  const rows = [
+    fill([B("TANQUE:"), B(H.tank), B(""), B("Lote:"), B(H.lote), B(""), B("Data da última amostragem:"), B(""), B(""), { v: H.lastS ? fD(H.lastS) : "", s: 4 }, B(""), B("Mês: " + H.month)]),
+    fill([B("ESPÉCIE:"), Bi(H.sp)]),
+    fill([B("MÉDIA PESO (g):"), B(""), B(H.wMean != null ? Math.round(H.wMean) : ""), B(""), B(""), B(""), B("MÉDIA COMPRIMENTO (cm):"), B(""), B(""), B(H.lMean != null ? Math.round(H.lMean * 10) / 10 : ""), B(""), B("BIOMASSA (g):"), B(H.bio != null ? Math.round(H.bio) : "")]),
+    ["", { v: "Ração:", s: 9 }, { v: H.food, s: 9 }], []];
+  const fi = 5, fe = fi + R.foods.length - 1, ri = fe + 1, pi = ri + 4, pe = pi + PCOLS.length - 1;
+  const grp = cols.map(() => ""); const merges = [];
+  if (R.foods.length) { grp[fi] = { v: "Alimento (g)", s: 14 }; for (let i = fi + 1; i <= fe; i++) grp[i] = { v: "", s: 14 }; if (fe > fi) merges.push(L(fi) + "6:" + L(fe) + "6"); }
+  grp[pi] = { v: "Posturas", s: 13 }; for (let i = pi + 1; i <= pe; i++) grp[i] = { v: "", s: 13 }; merges.push(L(pi) + "6:" + L(pe) + "6");
+  rows.push(grp);
+  rows.push(cols.map(c => ({ v: c[1], s: 6 })));
+  R.rows.forEach(r => rows.push(cols.map((c, i) => { if (i === 0) return { v: r.dia, s: 7 }; const v = rv(r, c[0]); if (c[2] === "t") return { v: v || "", s: 12 }; if (v == null || v === "") return { v: "", s: 11 };
+    return typeof v === "number" ? { v: c[2] ? Math.round(v * 10) / 10 : Math.round(v), s: c[2] ? 8 : 11 } : { v, s: 11 }; })));
+  const T = reproTotals(R);
+  rows.push(cols.map((c, i) => { const v = i === 0 ? "Total" : rv(T, c[0]); if (v == null || v === "") return { v: "", s: 16 }; return typeof v === "number" ? { v: c[2] && c[2] !== "t" ? Math.round(v * 10) / 10 : Math.round(v), s: c[2] && c[2] !== "t" ? 15 : 16 } : { v, s: 16 }; }));
+  const widths = cols.map(c => c[0] === "dia" ? 6 : c[2] === "t" ? (c[0] === "clean" ? 8 : 28) : Math.max(9, Math.min(16, c[1].length + 2)));
+  return { name: H.tank, plain: true, widths, rows, merges };
+}
+function exportRepro(all) {
+  const month = UI.rMonth || UI.from.slice(0, 7), ids = all ? reproTanks().map(t => t.id).filter(id => { const R = reproData(id, month); return R.rows.some(r => r.o2 != null || r.temp != null || Object.values(r.food).some(Boolean) || r.trat || r.obs || r.obs2 || r.pN || r.clean); }) : [UI.rTank];
+  if (!ids.length || !ids[0]) { toast("Não há registos dos tanques reprodutores em " + month); return; }
+  download(ids.map(id => reproSheet(id, month)), (all ? "Reprodutores_" : BYID[ids[0]].label + "_") + month + ".xlsx");
+}
+function viewRepro() {
+  const T = reproTanks(); if (!UI.rTank || !T.find(t => t.id === UI.rTank)) UI.rTank = T[0] ? T[0].id : "";
+  if (!UI.rMonth) UI.rMonth = UI.from.slice(0, 7);
+  const id = UI.rTank, R = reproData(id, UI.rMonth), H = R.head, cols = reproColumns(R), Tt = reproTotals(R), fi = 5, nf0 = R.foods.length;
+  const pick = REPRO_GROUPS.map(g => `<div class="rp-g"><span>${GROUPS[g]}</span>${T.filter(t => t.group === g).map(t => `<button class="rp-t${t.id === id ? " on" : ""}${(S.tanks[t.id] || {}).spawn ? " sp" : ""}" data-rt="${t.id}">${esc(t.label)}</button>`).join("")}</div>`).join("");
+  const cell = (r, c, i, tot) => { const v = i === 0 ? r.dia : rv(r, c[0]); if (v == null || v === "") return `<td class="${c[2] === "t" ? "tx" : "num"}"></td>`; if (c[2] === "t") return `<td class="tx${c[0] === "clean" ? " ok" : ""}">${esc(v)}</td>`; return `<td class="num">${typeof v === "number" ? nf(v, tot && !c[2] ? 0 : c[2]) : esc(v)}</td>`; };
+  const low = (r) => (r.o2 != null && r.o2 < 5) || (r.sat != null && r.sat < 70);
+  const table = `<div class="tw rp-tw"><table class="rp"><thead><tr><th colspan="5" class="g0">Parâmetros</th>${nf0 ? `<th colspan="${nf0}" class="g1">Alimento (g)</th>` : ""}<th colspan="4" class="g2">Registos</th><th colspan="${PCOLS.length}" class="g3">Posturas</th><th class="g4">Limpeza</th></tr>
+    <tr>${cols.map(c => `<th class="${c[2] === "t" ? "" : "num"}">${esc(c[1])}</th>`).join("")}</tr></thead>
+    <tbody>${R.rows.map(r => `<tr class="${low(r) ? "low" : ""}${r.pN ? " egg" : ""}">${cols.map((c, i) => i === 0 ? `<td class="d">${r.dia}</td>` : cell(r, c, i)).join("")}</tr>`).join("")}</tbody>
+    <tfoot><tr>${cols.map((c, i) => i === 0 ? `<td class="d">Total</td>` : cell(Tt, c, i, true)).join("")}</tr></tfoot></table></div>`;
+  const K = (l, v) => `<div class="rp-k"><span>${l}</span><b>${v || "—"}</b></div>`;
+  return `<div class="ph"><div><h1>Tanques reprodutores</h1><p>Tudo o que vem da app, por tanque e por mês — no mesmo formato do Excel do trabalho</p></div>
+    <div class="act"><input type="month" id="rm" value="${UI.rMonth}" max="${dkey(Date.now()).slice(0, 7)}"><button class="btn ghost" id="rx-all">${XLS} Excel de todos (${MES_L[+UI.rMonth.slice(5) - 1]})</button><button class="btn" id="rx-one">${XLS} Excel do ${esc(H.tank)}</button></div></div>
+    <div class="panel rp-pick">${pick}</div>
+    <div class="panel"><div class="rp-head">${K("Tanque", esc(H.tank))}${K("Espécie", `<i>${esc(H.sp)}</i>`)}${K("Lote", esc(H.lote))}${K("Mês", H.month)}${K("Ração", esc(H.food))}${K("Última amostragem", H.lastS ? fD(H.lastS) : "")}${K("Média peso", H.wMean != null ? nf(H.wMean, 0) + " g" : "")}${K("Média comprimento", H.lMean != null ? nf(H.lMean, 1) + " cm" : "")}${K("Biomassa", H.bio != null ? nf(H.bio / 1000, 1) + " kg" : "")}</div>${table}
+    <p class="note">N.º Ind = nº de peixes da ficha do tanque, recuado com as transferências. Mortalidade: mortos registados nas amostragens. Limpo = ✓ nos dias em que o tanque foi limpo.</p></div>`;
+}
 function exportAll() {
   const parts = [["Oxigénio", data_oxigenio(), "oxigenio"], ["Alimentação", data_alimentacao(), "alimentacao"], ["Limpezas", data_limpezas(), "limpezas"], ["Tratamentos", data_tratamentos(), "tratamentos"], ["Recolhas de ovos", data_posturas(), "posturas"], ["Desovas", data_desovas()], ["Pesagens", data_pesagens(), "pesagens"], ["Amostragens", data_amostragens(), "amostragens"], ["Amostragens — indivíduos", data_individuos(), "individuos"], ["Transferências", data_transferencias(), "transferencias"], ["Movimentos de ração", data_movimentos(), "stock"], ["Stock atual", data_stockatual()], ["Consumo mensal", data_consumo()], ["Atividade", data_atividade(), "atividade"]];
   const sheets = parts.filter(p => p[1].rows.length).map(p => sheetFrom(p[0], p[1], p[2]));
@@ -432,6 +556,7 @@ function viewResumo() {
 }
 function viewSection(k) {
   if (k === "resumo") return viewResumo();
+  if (k === "repro") return viewRepro();
   const head = (title, sub, act = "") => `<div class="ph"><div><h1>${title}</h1><p>${sub}</p></div><div class="act">${act}</div></div>`;
   const per = periodLabel();
   if (k === "oxigenio") {
@@ -486,7 +611,7 @@ function shell() {
       <select id="tank"><option value="">Qualquer tanque</option>${TANKS.map(t => `<option value="${t.id}">${t.label}</option>`).join("")}</select></div>
     <div class="sp"></div><input type="search" id="q" class="search" placeholder="Procurar nas tabelas…">
   </div><div class="content" id="content"></div></main></div>`;
-  document.querySelectorAll("[data-sec]").forEach(b => b.onclick = () => { UI.sec = b.dataset.sec; saveUI(); render(); window.scrollTo(0, 0); });
+  document.querySelectorAll("[data-sec]").forEach(b => b.onclick = () => { UI.sec = b.dataset.sec; saveUI(); loadPeriod(); render(); window.scrollTo(0, 0); });
   document.querySelectorAll("[data-pre]").forEach(b => b.onclick = () => { setPreset(b.dataset.pre); saveUI(); loadPeriod(); render(); });
   $("from").onchange = $("to").onchange = () => { let f = $("from").value, t = $("to").value; if (!f || !t) return; if (f > t) [f, t] = [t, f]; UI.from = f; UI.to = t; UI.preset = "custom"; saveUI(); loadPeriod(); render(); };
   $("grp").onchange = () => { UI.grp = $("grp").value; if (UI.tank && UI.grp && BYID[UI.tank].group !== UI.grp) UI.tank = ""; saveUI(); render(); };
@@ -501,6 +626,7 @@ function render() { clearTimeout(rTimer); rTimer = setTimeout(renderNow, 30); }
 function renderNow() {
   const c = $("content"); if (!c) return;
   document.querySelectorAll("[data-sec]").forEach(b => b.classList.toggle("on", b.dataset.sec === UI.sec));
+  document.body.classList.toggle("is-repro", UI.sec === "repro");
   document.querySelectorAll("[data-pre]").forEach(b => b.classList.toggle("on", b.dataset.pre === UI.preset));
   $("from").value = UI.from; $("to").value = UI.to; $("from").max = $("to").max = dkey(Date.now()); $("grp").value = UI.grp; $("tank").value = UI.tank;
   [...$("tank").options].forEach(o => { o.hidden = !!(o.value && UI.grp && BYID[o.value].group !== UI.grp); });
@@ -513,6 +639,10 @@ function renderNow() {
   c.querySelectorAll("[data-xls]").forEach(b => b.onclick = () => xlsFor(b.dataset.xls));
   c.querySelectorAll("[data-ov]").forEach(b => b.onclick = () => { UI.oxyView = b.dataset.ov; saveUI(); render(); });
   c.querySelectorAll("[data-op]").forEach(b => b.onclick = () => { UI.oxyParam = b.dataset.op; saveUI(); render(); });
+  c.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => { UI.rTank = b.dataset.rt; saveUI(); render(); });
+  if ($("rm")) $("rm").onchange = () => { if (!$("rm").value) return; UI.rMonth = $("rm").value; saveUI(); loadPeriod(); render(); };
+  if ($("rx-one")) $("rx-one").onclick = () => exportRepro(false);
+  if ($("rx-all")) $("rx-all").onclick = () => exportRepro(true);
   if ($("x-all")) $("x-all").onclick = exportAll;
   if ($("x-work")) $("x-work").onclick = exportWorkFormat;
   if ($("x-grid")) $("x-grid").onclick = () => {
