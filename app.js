@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261220201440";
+var APP_VERSION="20261220201809";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1387,19 +1387,25 @@ function openSample(id,sid){
     function bindQuick(getEl){$("ind-area").querySelectorAll(".ind-quick [data-q]").forEach(function(b){b.addEventListener("pointerdown",function(e){e.preventDefault()});b.onclick=function(){var el=getEl();if(el){applyQuick(el,b.dataset.q);el.focus()}}})}
     /* ---- modo TABELA ---- */
     function rowHTML(i){var x=IND[i]||{};function c(k,mode){return '<td><input data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+'autocomplete="off" enterkeyhint="next" value="'+esc(k==="obs"?(x.obs||""):v(x[k]))+'"'+(readOnly?' disabled':'')+'></td>'}
-      return '<tr><td class="n">'+(i+1)+'</td>'+c("w","decimal")+c("fl","decimal")+c("tl","decimal")+c("obs","")+'</tr>'}
+      return '<tr><td class="n">'+(readOnly?(i+1):'<button type="button" class="rdel" data-del="'+i+'" title="Tocar para apagar a linha">'+(i+1)+'</button>')+'</td>'+c("w","decimal")+c("fl","decimal")+c("tl","decimal")+c("obs","")+'</tr>'}
     function addRows(k){for(var i=0;i<k;i++){IND.push({obs:""});tb.insertAdjacentHTML("beforeend",rowHTML(IND.length-1))}}
     function ensureTail(){var last=IND[IND.length-1];if(!IND.length||filled(last))addRows(1)}
     function renderTable(){
       $("ind-area").innerHTML='<div class="ind-wrap"><table class="indt"><thead><tr><th>Nº</th><th>Peso<small>g</small></th><th>Furca<small>cm</small></th><th>Total<small>cm</small></th><th>Obs./deform.</th></tr></thead><tbody id="ind-b"></tbody></table></div>'+
-        (readOnly?'':'<div class="ind-add"><button type="button" class="btn ghost sm" data-add="1">+ 1 peixe</button><button type="button" class="btn ghost sm" data-add="10">+ 10 linhas</button><span class="hint" style="margin:0">Enter passa à célula seguinte</span></div>')+quickHTML();
-      tb=$("ind-b");tb.innerHTML=IND.map(function(_,i){return rowHTML(i)}).join("");if(!readOnly){ensureTail();while(IND.length<5)addRows(1)}
+        (readOnly?'':'<div class="ind-add"><button type="button" class="btn ghost sm" data-add="1">+ 1 peixe</button><button type="button" class="btn ghost sm" data-add="10">+ 10 linhas</button><button type="button" class="btn ghost sm" id="rm-last">− 1 linha</button><button type="button" class="btn ghost sm" id="rm-empty">Tirar vazias</button></div><p class="hint" style="margin:4px 0 0">Enter passa à célula seguinte · toque no nº da linha para a apagar</p>')+quickHTML();
+      tb=$("ind-b");tb.innerHTML=IND.map(function(_,i){return rowHTML(i)}).join("");if(!readOnly&&!renderTable.keep){ensureTail();while(IND.length<5)addRows(1)}renderTable.keep=false;
       tb.addEventListener("input",function(e){var t=e.target;if(!t.dataset.c)return;var r=+t.dataset.r;IND[r]=IND[r]||{obs:""};if(t.dataset.c==="obs")IND[r].obs=t.value;else IND[r][t.dataset.c]=pnum(t.value);if(r===IND.length-1)ensureTail();show()});
       tb.addEventListener("focusin",function(e){var c=e.target.dataset.c;if(c)lastObs=c==="obs"?e.target:tb.querySelector('[data-r="'+e.target.dataset.r+'"][data-c="obs"]')});
       var ORD=["w","fl","tl","obs"];
       tb.addEventListener("keydown",function(e){if(e.key!=="Enter")return;var t=e.target;if(!t.dataset.c)return;e.preventDefault();var r=+t.dataset.r,ci=ORD.indexOf(t.dataset.c),nr=ci<3?r:r+1,nc=ci<3?ORD[ci+1]:"w";ensureTail();
         var n=tb.querySelector('[data-r="'+nr+'"][data-c="'+nc+'"]');if(n){n.focus();n.select&&n.select();n.scrollIntoView({block:"nearest"})}});
       $("ind-area").querySelectorAll("[data-add]").forEach(function(b){b.onclick=function(){var k=+b.dataset.add,first=IND.length;addRows(k);var n=tb.querySelector('[data-r="'+first+'"][data-c="w"]');if(n){n.focus();n.scrollIntoView({block:"nearest"})}}});
+      function redraw(){var y=$("ind-area").querySelector(".ind-wrap").scrollTop;lastObs=null;renderTable.keep=true;renderTable();show();$("ind-area").querySelector(".ind-wrap").scrollTop=y}
+      tb.addEventListener("click",function(e){var b=e.target.closest("[data-del]");if(!b)return;var i=+b.dataset.del;
+        if(!filled(IND[i])||b.classList.contains("arm")){IND.splice(i,1);if(!IND.length)IND.push({obs:""});redraw();return}
+        tb.querySelectorAll(".rdel.arm").forEach(function(x){x.classList.remove("arm");x.textContent=+x.dataset.del+1});b.classList.add("arm");b.textContent="×";setTimeout(function(){if(b.isConnected&&b.classList.contains("arm")){b.classList.remove("arm");b.textContent=i+1}},3000)});
+      $("rm-last").onclick=function(){var b=this;if(IND.length<=1){return}var x=IND[IND.length-1];if(filled(x)&&!b.dataset.c){b.dataset.c=1;b.textContent="Apagar nº "+IND.length+"?";setTimeout(function(){if(b.isConnected){delete b.dataset.c;b.textContent="− 1 linha"}},3000);return}IND.pop();redraw()};
+      $("rm-empty").onclick=function(){IND=IND.filter(filled);IND.push({obs:""});redraw()};
       bindQuick(function(){if(lastObs)return lastObs;var k=0;IND.forEach(function(x,i){if(filled(x))k=i});return tb.querySelector('[data-r="'+k+'"][data-c="obs"]')});
     }
     /* ---- modo PEIXE A PEIXE (um cartão grande, lista compacta por baixo) ---- */
