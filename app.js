@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261220201018";
+var APP_VERSION="20261220201440";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1367,8 +1367,8 @@ function openSample(id,sid){
     '<div class="formgrid smp-meta">'+F("s-lote","Lote",S.lote,"","","")+F("s-age","Idade",S.age,"Ex.: 2 anos","","")+F("s-nt","Nº no tanque",S.nTotal,"","numeric","")+F("s-dead","Mortos",S.dead,"desde a anterior","numeric","")+'</div>'+
     '<div class="formgrid smp-meta3">'+F("s-anp","Anestesia",S.anP,"Produto","","")+F("s-and","Dose (ppm)",S.anD,"Ex.: 500","decimal","")+F("s-temp","Temp. água (°C)",S.temp,"Ex.: 24,5","decimal","")+'</div>'+
     '<div class="lbl" style="margin-top:14px;display:flex;justify-content:space-between;align-items:baseline">Indivíduos <small id="s-indn" style="text-transform:none;letter-spacing:0"></small></div>'+
-    '<div class="ind-wrap"><table class="indt"><thead><tr><th>Nº</th><th>Peso<small>g</small></th><th>Furca<small>cm</small></th><th>Total<small>cm</small></th><th>Obs./deform.</th></tr></thead><tbody id="ind-b"></tbody></table></div>'+
-    (readOnly?'':'<div class="ind-quick"><span>Obs.:</span>'+["F","M","F?","M?","Deformação","Escoliose"].map(function(q){return '<button type="button" class="tkc" data-q="'+q+'">'+q+'</button>'}).join("")+'</div>')+
+    (readOnly?'':'<div class="ind-mode" role="tablist"><button type="button" data-im="one">Peixe a peixe</button><button type="button" data-im="tab">Tabela</button></div>')+
+    '<div id="ind-area"></div>'+
     '<details class="smp-batch"'+(S.batchG?' open':'')+'><summary>Pesaram em conjunto?</summary><div class="formgrid">'+
       '<div class="field"><label class="lbl" for="s-bg">Peso total (g)</label><input id="s-bg" inputmode="decimal" value="'+v(S.batchG)+'"></div>'+
       '<div class="field"><label class="lbl" for="s-bn">Nº de indivíduos</label><input id="s-bn" inputmode="numeric" value="'+v(S.batchN)+'"></div></div></details>'+
@@ -1377,20 +1377,57 @@ function openSample(id,sid){
     (readOnly?'':'<div class="row esave"><button class="btn smp" id="s-save" style="flex:1;justify-content:center">Guardar</button>'+(isNew?'':'<button class="btn ghost" id="s-del">Apagar</button>')+'</div>')+
     '<details class="eproto"><summary>Fórmulas</summary><ul><li><b>Peso médio</b> = soma dos pesos ÷ nº (ou peso total ÷ nº)</li><li><b>Biomassa</b> = peso médio × nº no tanque</li><li><b>Fator K</b> = 100 × peso ÷ comprimento³ (comprimento à furca; se não houver, o total)</li><li><b>Sexo</b>: obs. começadas por F ou M (com "?" contam como incertos)</li><li><b>Mortalidade</b> = mortos ÷ (vivos + mortos) × 100</li><li><b>Crescimento</b> = (peso médio − anterior) ÷ dias · <b>TCE</b> = (ln peso − ln anterior) ÷ dias × 100</li></ul></details></div>';
   openSheet(isNew?"Nova amostragem · "+esc(BYID[id].label):"Amostragem · "+esc(BYID[id].label),"",body,function(m){
-    var tb=$("ind-b"),lastObs=null;
-    function rowHTML(i){var x=IND[i]||{};function c(k,mode,ph){return '<td><input data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+'autocomplete="off" enterkeyhint="next" value="'+esc(k==="obs"?(x.obs||""):v(x[k]))+'"'+(readOnly?' disabled':'')+'></td>'}
-      return '<tr><td class="n">'+(i+1)+'</td>'+c("w","decimal")+c("fl","decimal")+c("tl","decimal")+c("obs","")+'</tr>'}
-    function ensureTail(){var last=IND[IND.length-1];if(!IND.length||(last&&(last.w||last.fl||last.tl||(last.obs||"").trim()))){IND.push({obs:""});tb.insertAdjacentHTML("beforeend",rowHTML(IND.length-1))}}
-    tb.innerHTML=IND.map(function(_,i){return rowHTML(i)}).join("");if(!readOnly){ensureTail();if(IND.length<5)while(IND.length<5){IND.push({obs:""});tb.insertAdjacentHTML("beforeend",rowHTML(IND.length-1))}}
+    var tb=null,lastObs=null,MODE=readOnly?"tab":(function(){try{return localStorage.getItem("smp_mode")||(innerWidth<700?"one":"tab")}catch(e){return "tab"}})(),cur=0;
     function pnum(x){x=String(x).replace(",",".").trim();if(!x)return null;var n=parseFloat(x);return isFinite(n)?n:null}
-    tb.addEventListener("input",function(e){var t=e.target;if(!t.dataset.c)return;var r=+t.dataset.r;IND[r]=IND[r]||{obs:""};if(t.dataset.c==="obs")IND[r].obs=t.value;else IND[r][t.dataset.c]=pnum(t.value);if(r===IND.length-1)ensureTail();show()});
-    tb.addEventListener("focusin",function(e){if(e.target.dataset.c==="obs")lastObs=e.target;else if(e.target.dataset.c)lastObs=tb.querySelector('[data-r="'+e.target.dataset.r+'"][data-c="obs"]')});
-    var ORD=["w","fl","tl","obs"];
-    tb.addEventListener("keydown",function(e){if(e.key!=="Enter")return;var t=e.target;if(!t.dataset.c)return;e.preventDefault();var r=+t.dataset.r,ci=ORD.indexOf(t.dataset.c);
-      var nr=ci<3?r:r+1,nc=ci<3?ORD[ci+1]:"w";ensureTail();var n=tb.querySelector('[data-r="'+nr+'"][data-c="'+nc+'"]');if(n){n.focus();n.select&&n.select()}});
-    m.querySelectorAll(".ind-quick [data-q]").forEach(function(b){b.addEventListener("pointerdown",function(e){e.preventDefault()});b.onclick=function(){var el=lastObs;if(!el){var k=IND.length-1;while(k>0&&!(IND[k-1].w||IND[k-1].fl||IND[k-1].tl))k--;el=tb.querySelector('[data-r="'+Math.max(0,k-1)+'"][data-c="obs"]')}if(!el)return;
-      var q=b.dataset.q,cur=el.value.trim();el.value=/^(F|M)\??$/.test(q)?(q+(cur.replace(/^(F|M|N)\s*\??/i,"").trim()?" "+cur.replace(/^(F|M|N)\s*\??/i,"").trim():"")):(cur?cur+" ":"")+q.toLowerCase();
-      el.dispatchEvent(new Event("input",{bubbles:true}));el.focus()}});
+    function filled(x){return x&&(x.w>0||x.fl>0||x.tl>0||(x.obs||"").trim())}
+    function nFilled(){return IND.filter(filled).length}
+    var QUICK=["F","M","F?","M?","Deformação","Escoliose"];
+    function quickHTML(){return readOnly?'':'<div class="ind-quick"><span>Obs.:</span>'+QUICK.map(function(q){return '<button type="button" class="tkc" data-q="'+q+'">'+q+'</button>'}).join("")+'</div>'}
+    function applyQuick(el,q){var c=el.value.trim(),rest=c.replace(/^(F|M|N)\s*\??/i,"").trim();el.value=/^(F|M)\??$/.test(q)?(q+(rest?" "+rest:"")):(c?c+" ":"")+q.toLowerCase();el.dispatchEvent(new Event("input",{bubbles:true}))}
+    function bindQuick(getEl){$("ind-area").querySelectorAll(".ind-quick [data-q]").forEach(function(b){b.addEventListener("pointerdown",function(e){e.preventDefault()});b.onclick=function(){var el=getEl();if(el){applyQuick(el,b.dataset.q);el.focus()}}})}
+    /* ---- modo TABELA ---- */
+    function rowHTML(i){var x=IND[i]||{};function c(k,mode){return '<td><input data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+'autocomplete="off" enterkeyhint="next" value="'+esc(k==="obs"?(x.obs||""):v(x[k]))+'"'+(readOnly?' disabled':'')+'></td>'}
+      return '<tr><td class="n">'+(i+1)+'</td>'+c("w","decimal")+c("fl","decimal")+c("tl","decimal")+c("obs","")+'</tr>'}
+    function addRows(k){for(var i=0;i<k;i++){IND.push({obs:""});tb.insertAdjacentHTML("beforeend",rowHTML(IND.length-1))}}
+    function ensureTail(){var last=IND[IND.length-1];if(!IND.length||filled(last))addRows(1)}
+    function renderTable(){
+      $("ind-area").innerHTML='<div class="ind-wrap"><table class="indt"><thead><tr><th>Nº</th><th>Peso<small>g</small></th><th>Furca<small>cm</small></th><th>Total<small>cm</small></th><th>Obs./deform.</th></tr></thead><tbody id="ind-b"></tbody></table></div>'+
+        (readOnly?'':'<div class="ind-add"><button type="button" class="btn ghost sm" data-add="1">+ 1 peixe</button><button type="button" class="btn ghost sm" data-add="10">+ 10 linhas</button><span class="hint" style="margin:0">Enter passa à célula seguinte</span></div>')+quickHTML();
+      tb=$("ind-b");tb.innerHTML=IND.map(function(_,i){return rowHTML(i)}).join("");if(!readOnly){ensureTail();while(IND.length<5)addRows(1)}
+      tb.addEventListener("input",function(e){var t=e.target;if(!t.dataset.c)return;var r=+t.dataset.r;IND[r]=IND[r]||{obs:""};if(t.dataset.c==="obs")IND[r].obs=t.value;else IND[r][t.dataset.c]=pnum(t.value);if(r===IND.length-1)ensureTail();show()});
+      tb.addEventListener("focusin",function(e){var c=e.target.dataset.c;if(c)lastObs=c==="obs"?e.target:tb.querySelector('[data-r="'+e.target.dataset.r+'"][data-c="obs"]')});
+      var ORD=["w","fl","tl","obs"];
+      tb.addEventListener("keydown",function(e){if(e.key!=="Enter")return;var t=e.target;if(!t.dataset.c)return;e.preventDefault();var r=+t.dataset.r,ci=ORD.indexOf(t.dataset.c),nr=ci<3?r:r+1,nc=ci<3?ORD[ci+1]:"w";ensureTail();
+        var n=tb.querySelector('[data-r="'+nr+'"][data-c="'+nc+'"]');if(n){n.focus();n.select&&n.select();n.scrollIntoView({block:"nearest"})}});
+      $("ind-area").querySelectorAll("[data-add]").forEach(function(b){b.onclick=function(){var k=+b.dataset.add,first=IND.length;addRows(k);var n=tb.querySelector('[data-r="'+first+'"][data-c="w"]');if(n){n.focus();n.scrollIntoView({block:"nearest"})}}});
+      bindQuick(function(){if(lastObs)return lastObs;var k=0;IND.forEach(function(x,i){if(filled(x))k=i});return tb.querySelector('[data-r="'+k+'"][data-c="obs"]')});
+    }
+    /* ---- modo PEIXE A PEIXE (um cartão grande, lista compacta por baixo) ---- */
+    function renderOne(){
+      while(IND.length&&!filled(IND[IND.length-1])&&IND.length-1>cur)IND.pop();
+      if(cur>IND.length)cur=IND.length;var x=IND[cur]||{obs:""},isLast=cur>=nFilled();
+      $("ind-area").innerHTML='<div class="one-card"><div class="one-h"><button type="button" class="one-nav" id="o-prev"'+(cur?'':' disabled')+' aria-label="Anterior">‹</button><b>Peixe '+(cur+1)+'</b><span>'+(isLast?'novo':'a editar')+'</span><button type="button" class="one-nav" id="o-next"'+(cur<IND.length-1||filled(IND[cur])?'':' disabled')+' aria-label="Seguinte">›</button></div>'+
+        '<div class="one-grid"><label><span>Peso <small>g</small></span><input id="o-w" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="'+v(x.w)+'"></label>'+
+        '<label><span>Furca <small>cm</small></span><input id="o-fl" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="'+v(x.fl)+'"></label>'+
+        '<label><span>Total <small>cm</small></span><input id="o-tl" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="'+v(x.tl)+'"></label></div>'+
+        '<label class="one-obs"><span>Obs. / deformações</span><input id="o-obs" enterkeyhint="done" autocomplete="off" value="'+esc(x.obs||"")+'" placeholder="Ex.: F, M?, escoliose…"></label>'+quickHTML()+
+        '<div class="one-act">'+(filled(IND[cur])&&!isLast?'<button type="button" class="btn ghost" id="o-del">Apagar</button>':'')+'<button type="button" class="btn smp" id="o-ok">'+(isLast?'Guardar e seguinte ›':'Guardar ›')+'</button></div></div>'+
+        (nFilled()?'<div class="one-list">'+IND.map(function(y,i){if(!filled(y))return "";return '<button type="button" class="one-li'+(i===cur?' on':'')+'" data-oi="'+i+'"><b>'+(i+1)+'</b><span>'+(y.w?nf1(y.w,1)+' g':'—')+'</span><span>'+(y.fl?nf1(y.fl)+'':'—')+' / '+(y.tl?nf1(y.tl):'—')+' cm</span><em>'+esc(y.obs||"")+'</em></button>'}).join("")+'</div>':'');
+      var F=["o-w","o-fl","o-tl","o-obs"];
+      function grab(){var y=IND[cur]||(IND[cur]={obs:""});y.w=pnum($("o-w").value);y.fl=pnum($("o-fl").value);y.tl=pnum($("o-tl").value);y.obs=$("o-obs").value}
+      F.forEach(function(f,i){$(f).addEventListener("input",function(){grab();show()});$(f).addEventListener("keydown",function(e){if(e.key!=="Enter")return;e.preventDefault();if(i<3){$(F[i+1]).focus();$(F[i+1]).select()}else ok()})});
+      function ok(){grab();if(!filled(IND[cur])){$("o-w").focus();return}IND=IND.filter(filled);cur=IND.length;IND.push({obs:""});renderOne();show();var w=$("o-w");if(w){w.focus()}}
+      $("o-ok").onclick=ok;
+      if($("o-del"))$("o-del").onclick=function(){IND.splice(cur,1);if(cur>=IND.length)cur=Math.max(0,IND.length-1);renderOne();show()};
+      $("o-prev").onclick=function(){grab();if(cur>0){cur--;renderOne()}};$("o-next").onclick=function(){grab();if(cur<IND.length-1||filled(IND[cur])){cur++;if(cur>=IND.length)IND.push({obs:""});renderOne()}};
+      $("ind-area").querySelectorAll("[data-oi]").forEach(function(b){b.onclick=function(){grab();cur=+b.dataset.oi;renderOne();$("o-w").focus()}});
+      bindQuick(function(){return $("o-obs")});
+      var li=$("ind-area").querySelector(".one-li.on");if(li)li.scrollIntoView({block:"nearest"});
+    }
+    function setMode(md){if(!readOnly)try{localStorage.setItem("smp_mode",md)}catch(e){}
+      if(md==="one"){IND=IND.filter(filled);cur=IND.length;IND.push({obs:""})}else{IND=IND.filter(filled)}
+      MODE=md;m.querySelectorAll("[data-im]").forEach(function(b){b.classList.toggle("on",b.dataset.im===md)});(md==="one"?renderOne:renderTable)();show()}
+    m.querySelectorAll("[data-im]").forEach(function(b){b.onclick=function(){setMode(b.dataset.im)}});
     function num(x){var el=$(x);if(!el)return null;var s=String(el.value).replace(",",".").trim();if(s==="")return null;var n=parseFloat(s);return isFinite(n)?n:null}
     function read(){var d=$("s-date").value;if(d){var keep=new Date(S.t),nd=new Date(d+"T00:00:00");nd.setHours(keep.getHours(),keep.getMinutes());S.t=nd.getTime()}
       var typed=$("s-org").value.trim(),on=m.querySelector(".smp-orgs .tkc.on");S.org=typed||(on?on.dataset.org:"");
@@ -1412,9 +1449,9 @@ function openSample(id,sid){
     m.querySelectorAll(".smp-orgs [data-org]").forEach(function(b){b.onclick=function(){m.querySelectorAll(".smp-orgs .tkc").forEach(function(x){x.classList.toggle("on",x===b)});$("s-org").value="";
       if(isNew){var pv=prevSample(id,{id:S.id,org:b.dataset.org,t:S.t});if(pv&&pv.nTotal&&!$("s-nt").value)$("s-nt").value=v(pv.nTotal)}show()}});
     $("s-org").addEventListener("input",function(){if(this.value.trim())m.querySelectorAll(".smp-orgs .tkc").forEach(function(x){x.classList.remove("on")})});
-    m.querySelector(".smpform").addEventListener("input",show);m.querySelector(".smpform").addEventListener("change",show);show();
+    m.querySelector(".smpform").addEventListener("input",show);m.querySelector(".smpform").addEventListener("change",show);setMode(MODE);
     if($("s-save"))$("s-save").onclick=function(){read();if(!S.org){toast(isImta?"Escolha o organismo":"Indique a espécie");return}
-      var c0=sampleCalc(S,null);if(c0.mean==null&&!c0.nInd&&!S.obs&&S.dead==null){toast("Introduza pelo menos um indivíduo");var f0=tb.querySelector("input");if(f0)f0.focus();return}
+      var c0=sampleCalc(S,null);if(c0.mean==null&&!c0.nInd&&!S.obs&&S.dead==null){toast("Introduza pelo menos um indivíduo");var f0=$("ind-area").querySelector("input");if(f0)f0.focus();return}
       S.by=me?me.name:"";S.upd=Date.now();var t2=tankData(id),A=(t2.samples||[]).filter(function(x){return x.id!==S.id});A.push(clean(S));A.sort(function(a,b){return a.t-b.t});t2.samples=A.slice(-200);t2.updatedAt=Date.now();
       var n=sampleNo(id,S),c=sampleCalc(S,prevSample(id,S));if(isNew)logTo(t2,sampleName(n)+" de "+S.org+" ("+fdShort(S.t)+")"+(c.mean!=null?": peso médio "+nf1(c.mean)+" g":"")+(c.n?", n="+c.n:""));
       sampleToFicha(id,S,c);
