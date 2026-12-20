@@ -494,7 +494,7 @@ function reproSheet(id, month) {
   return { name: H.tank, plain: true, widths, rows, merges };
 }
 function exportRepro(all) {
-  const month = UI.rMonth || UI.from.slice(0, 7), ids = all ? reproTanks().map(t => t.id).filter(id => { const R = reproData(id, month); return R.rows.some(r => r.o2 != null || r.temp != null || Object.values(r.food).some(Boolean) || r.trat || r.obs || r.obs2 || r.pN || r.clean); }) : [UI.rTank];
+  const month = UI.rMonth || UI.from.slice(0, 7), ids = all ? reproTanks().map(t => t.id) : [UI.rTank];
   if (!ids.length || !ids[0]) { toast("Não há registos dos tanques reprodutores em " + month); return; }
   download(ids.map(id => reproSheet(id, month)), (all ? "Reprodutores_" : BYID[ids[0]].label + "_") + month + ".xlsx");
 }
@@ -511,7 +511,7 @@ function viewRepro() {
     <tfoot><tr>${cols.map((c, i) => i === 0 ? `<td class="d">Total</td>` : cell(Tt, c, i, true)).join("")}</tr></tfoot></table></div>`;
   const K = (l, v) => `<div class="rp-k"><span>${l}</span><b>${v || "—"}</b></div>`;
   return `<div class="ph"><div><h1>Tanques reprodutores</h1><p>Tudo o que vem da app, por tanque e por mês — no mesmo formato do Excel do trabalho</p></div>
-    <div class="act"><input type="month" id="rm" value="${UI.rMonth}" max="${dkey(Date.now()).slice(0, 7)}"><button class="btn ghost" id="rx-all">${XLS} Excel de todos (${MES_L[+UI.rMonth.slice(5) - 1]})</button><button class="btn" id="rx-one">${XLS} Excel do ${esc(H.tank)}</button></div></div>
+    <div class="act"><input type="month" id="rm" value="${UI.rMonth}" max="${dkey(Date.now()).slice(0, 7)}"><button class="btn ghost" id="rx-all">${XLS} Excel de todos os reprodutores (${MES_L[+UI.rMonth.slice(5) - 1]})</button><button class="btn" id="rx-one">${XLS} Excel do ${esc(H.tank)}</button></div></div>
     <div class="panel rp-pick">${pick}</div>
     <div class="panel"><div class="rp-head">${K("Tanque", esc(H.tank))}${K("Espécie", `<i>${esc(H.sp)}</i>`)}${K("Lote", esc(H.lote))}${K("Mês", H.month)}${K("Ração", esc(H.food))}${K("Última amostragem", H.lastS ? fD(H.lastS) : "")}${K("Média peso", H.wMean != null ? nf(H.wMean, 0) + " g" : "")}${K("Média comprimento", H.lMean != null ? nf(H.lMean, 1) + " cm" : "")}${K("Biomassa", H.bio != null ? nf(H.bio / 1000, 1) + " kg" : "")}</div>${table}
     <p class="note">N.º Ind = nº de peixes da ficha do tanque, recuado com as transferências. Mortalidade: mortos registados nas amostragens. Limpo = ✓ nos dias em que o tanque foi limpo.</p></div>`;
