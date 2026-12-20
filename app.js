@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261220145833";
+var APP_VERSION="20261220201018";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -581,6 +581,7 @@ function renderPanel(){
   if($("sp-cancel"))$("sp-cancel").onclick=function(){$("sp-form").hidden=true;$("sp-new").hidden=false};
   if($("sp-ok"))$("sp-ok").onclick=function(){var v=$("sp-when").value,w=v?new Date(v).getTime():Date.now();if(!(w>0))w=Date.now();if(w>Date.now()+60000){toast("A data não pode ser no futuro");return}captureDraft(tankData(id));startSpawn(id,w,$("sp-note").value.trim())};
   if($("smp-new"))$("smp-new").onclick=function(){captureDraft(tankData(id));openSample(id,null)};
+  if($("smp-scan"))$("smp-scan").onclick=function(){captureDraft(tankData(id));startSampleScan(id)};
   if($("smp-list"))$("smp-list").onclick=function(){captureDraft(tankData(id));openSamples(id)};
   document.querySelectorAll("[data-smpopen]").forEach(function(b){b.onclick=function(){captureDraft(tankData(id));openSample(id,b.dataset.smpopen)}});
   if($("sp-lots"))$("sp-lots").onclick=function(){captureDraft(tankData(id));openEggLots(id)};
@@ -1331,11 +1332,11 @@ function sampleBoxHTML(id){
   return '<span class="lbl">Amostragens</span><div class="smpbox">'+
     (Object.keys(orgs).length?'<div class="smp-last">'+Object.keys(orgs).map(function(o){var s=orgs[o],c=sampleCalc(s,prevSample(id,s));
       return '<button class="smp-li" data-smpopen="'+s.id+'"><div><b>'+esc(o)+'</b><small>'+sampleName(sampleNo(id,s))+' · '+fdShort(s.t)+'</small></div><div class="r"><b>'+(c.mean!=null?nf1(c.mean)+' g':'—')+'</b><small>'+(c.bio!=null?nf1(c.bio)+' kg':'')+(c.gDay!=null?(c.bio!=null?' · ':'')+(c.gDay>=0?'+':'')+nf1(c.gDay,2)+' g/dia':'')+'</small></div></button>'}).join("")+'</div>':'<p class="meta" style="margin:0 0 8px">Ainda sem amostragens. A primeira fica como <b>Inicial</b>.</p>')+
-    '<div class="row" style="flex-wrap:wrap">'+(readOnly?'':'<button class="btn smp" id="smp-new">+ Nova amostragem</button>')+(L.length?'<button class="btn ghost" id="smp-list">Histórico ('+L.length+')</button>':'')+'</div></div>';
+    '<div class="row" style="flex-wrap:wrap">'+(readOnly?'':'<button class="btn smp" id="smp-new">+ Nova amostragem</button><button class="btn ghost" id="smp-scan">📷 Ler folha</button>')+(L.length?'<button class="btn ghost" id="smp-list">Histórico ('+L.length+')</button>':'')+'</div></div>';
 }
 function openSamples(id){
   var L=samplesOf(id),byOrg={};L.forEach(function(s){(byOrg[s.org]=byOrg[s.org]||[]).push(s)});
-  var body=(readOnly?'':'<button class="btn smp" id="sl-new" style="width:100%;justify-content:center;margin-bottom:8px">+ Nova amostragem</button>')+
+  var body=(readOnly?'':'<div class="row" style="margin-bottom:8px"><button class="btn smp" id="sl-new" style="flex:1;justify-content:center">+ Nova amostragem</button><button class="btn ghost" id="sl-scan">📷 Ler folha</button></div>')+
     (L.length?Object.keys(byOrg).map(function(o){var A=byOrg[o].slice().sort(function(a,b){return a.t-b.t});
       return '<div class="smp-org">'+esc(o)+'<span>'+A.length+(A.length===1?' amostragem':' amostragens')+'</span></div><div class="smp-tl">'+A.slice().reverse().map(function(s){var n=A.indexOf(s)+1,c=sampleCalc(s,n>1?A[n-2]:null);
         return '<button class="smp-ti" data-smp="'+s.id+'"><span class="dot'+(n===1?' first':'')+'"></span><div class="h"><b>'+sampleName(n)+'</b><span>'+fdShort(s.t)+'</span></div>'+
@@ -1343,7 +1344,7 @@ function openSamples(id){
           (function(){var x=[];if(c.flMean!=null)x.push("Furca "+nf1(c.flMean)+" cm");if(c.tlMean!=null)x.push("Total "+nf1(c.tlMean)+" cm");if(c.k!=null)x.push("K "+nf1(c.k,2));if(c.nF||c.nM)x.push(c.nF+" F · "+c.nM+" M");if(s.temp!=null)x.push(nf1(s.temp)+" °C");return x.length?'<div class="o">'+x.join(" · ")+'</div>':""})()+(s.dead||s.obs?'<div class="o">'+(s.dead?s.dead+' mortos ('+nf1(c.mort,1)+'%)':'')+(s.dead&&s.obs?' · ':'')+esc(s.obs||"")+'</div>':'')+'</button>'}).join("")+'</div>'}).join("")
     :'<p class="empty">Ainda não há amostragens neste tanque.</p>');
   openSheet("Amostragens · "+esc(BYID[id].label),L.length?L.length+(L.length===1?" amostragem":" amostragens"):"",body,function(m){
-    if($("sl-new"))$("sl-new").onclick=function(){openSample(id,null)};
+    if($("sl-new"))$("sl-new").onclick=function(){openSample(id,null)};if($("sl-scan"))$("sl-scan").onclick=function(){startSampleScan(id)};
     m.querySelectorAll("[data-smp]").forEach(function(r){r.onclick=function(){openSample(id,r.dataset.smp)}});
   });
 }
@@ -1420,6 +1421,79 @@ function openSample(id,sid){
       persist(BYID[id].label+": "+sampleName(n).toLowerCase()+" de "+S.org+" guardada");openSamples(id);renderPanel()};
     if($("s-del"))$("s-del").onclick=function(){var b=this;if(!b.dataset.c){b.dataset.c=1;b.textContent="Confirmar?";b.style.color="var(--alert)";return}
       var t2=tankData(id),old=t2.samples;t2.samples=(t2.samples||[]).filter(function(x){return x.id!==S.id});sampleToFicha(id,S,null);persist("Amostragem apagada",{label:"Anular",fn:function(){tankData(id).samples=old;persist(null);renderPanel()}});openSamples(id);renderPanel()};
+  });
+}
+/* ---------- Ler folha de amostragem (fotografia → amostragens por tanque) ---------- */
+function samplePrompt(defTank){
+  var T=TANKS.map(function(t){return t.id}).join(", ");
+  return "És um assistente que lê folhas de AMOSTRAGEM de peixes de uma instalação de aquacultura (escritas à mão sobre uma tabela impressa).\n"+
+   "Cabeçalho possível: DATA, TANQUE, ESPÉCIE, LOTE, IDADE, Nº DE INDIVÍDUOS NO TANQUE. Pode haver notas soltas, por ex. 'anestesia 500ppm' e 'temp = 24,5' (temperatura da água em °C).\n"+
+   "Tabela: colunas Nº PEIXES, PESO (g), COMP. FURCA (cm), COMP. TOTAL (cm), OBS./DEFORMAÇÕES. Nas observações aparecem letras como F, M, F?, M?, n, n? (sexo) e notas (ex.: 'sangue + esperma', 'deficiência coluna', 'escoliose') — notas escritas ao lado de uma linha pertencem a essa linha.\n"+
+   "IMPORTANTE: a mesma folha pode ter VÁRIOS TANQUES. O nome do tanque está escrito na margem esquerda (ex.: 'PP1', 'PP 2', 'R7') junto ao primeiro peixe desse tanque, e os grupos costumam estar separados por linhas vazias ou por '#'. Cada grupo continua até ao início do grupo seguinte. Se só houver um tanque, usa o do cabeçalho"+(defTank?" (ou "+defTank+" se não houver nenhum)":"")+".\n"+
+   "Tanques possíveis (usa exatamente estes nomes): "+T+". Normaliza 'PP 1', 'pp1' → 'PP1', etc.\n"+
+   "Regras: lê apenas o que está escrito; ignora linhas vazias e a numeração impressa; não inventes valores; vírgula decimal = ponto (48,5 → 48.5); se um número estiver ilegível ou ambíguo, devolve o melhor palpite e põe o nome do campo em \"duvida\" (\"peso\", \"furca\", \"total\" ou \"obs\"). Data em AAAA-MM-DD.\n"+
+   "Responde só com JSON neste formato:\n"+
+   "{\"data\":\"2026-10-01\",\"anestesia\":{\"produto\":\"anestesia\",\"ppm\":500},\"temp\":24.5,\"grupos\":[{\"tanque\":\"PP1\",\"especie\":null,\"lote\":null,\"idade\":null,\"n_tanque\":null,\"individuos\":[{\"peso\":2210,\"furca\":48.5,\"total\":52.5,\"obs\":\"F\",\"duvida\":[]}]}]}";
+}
+function startSampleScan(defTank){
+  if(readOnly){toast("Só leitura — não tem permissão para alterar");return}
+  loadAiCfg().then(function(c){
+    if(!c||!c.key){if(isAdminUser){toast("Primeiro configure o serviço de leitura");openAiSettings()}else toast("A leitura de folhas ainda não está configurada. Peça ao administrador.");return}
+    function pick(cam){var inp=document.createElement("input");inp.type="file";inp.accept="image/*";if(cam)inp.setAttribute("capture","environment");inp.style.display="none";document.body.appendChild(inp);
+      inp.onchange=function(){var f=inp.files&&inp.files[0];inp.remove();if(!f)return;runSampleScan(f,defTank)};inp.click()}
+    openSheet("Ler folha de amostragem","Fotografe a folha inteira, de frente e com boa luz. Pode ter vários tanques.",
+      '<div class="scan-pick"><button class="btn" id="sc-cam">Tirar fotografia</button><button class="btn ghost" id="sc-gal">Escolher da galeria</button></div>',function(){
+      $("sc-cam").onclick=function(){closeSheet();pick(true)};$("sc-gal").onclick=function(){closeSheet();pick(false)}});
+  });
+}
+function runSampleScan(file,defTank){
+  openSheet("A ler a folha…","Folhas com muitos peixes podem demorar até um minuto",'<div class="scan-wait"><div class="spin"></div><p id="sc-st">A preparar a fotografia…</p></div>',function(){});
+  prepScan(file).then(function(url){if($("sc-st"))$("sc-st").textContent="A ler os valores…";return aiRead(url,samplePrompt(defTank)).then(function(j){return{j:j,url:url}})})
+  .then(function(res){showSampleReview(res.j,res.url,defTank)})
+  .catch(function(e){var msg=e&&e.message==="NOPERM"?"A sua conta não tem permissão para usar a leitura de folhas.":e&&e.message==="NOKEY"?"A leitura de folhas não está configurada.":aiBusy(e)?"O serviço de leitura está muito ocupado. Espere um minuto e tente de novo.":"Não foi possível ler a folha: "+(e&&e.message||e);
+    openSheet("Leitura da folha","",'<p class="empty" style="color:var(--alert)">'+esc(msg)+'</p><div class="scan-pick"><button class="btn" id="sc-retry">Tentar de novo com a mesma fotografia</button><button class="btn ghost" id="sc-again">Usar outra fotografia</button></div>',function(){$("sc-retry").onclick=function(){closeSheet();runSampleScan(file,defTank)};$("sc-again").onclick=function(){closeSheet();startSampleScan(defTank)}})});
+}
+function showSampleReview(j,url,defTank){
+  var G=(j.grupos||j.groups||[]).map(function(g){var id=normTank(g.tanque||g.tank)||null;
+    var I=(g.individuos||g.fish||[]).map(function(x){var d={};(x.duvida||x.doubt||[]).forEach(function(k){d[k]=1});return {w:numOr(x.peso),fl:numOr(x.furca),tl:numOr(x.total),obs:String(x.obs||"").trim(),dv:d}}).filter(function(x){return x.w||x.fl||x.tl||x.obs});
+    return {id:id,raw:g.tanque||g.tank||"",sp:g.especie||null,lote:g.lote||null,age:g.idade||null,nt:numOr(g.n_tanque),I:I,on:true}}).filter(function(g){return g.I.length});
+  if(G.length===1&&!G[0].id&&defTank)G[0].id=defTank;
+  if(!G.length){openSheet("Leitura da folha","",'<p class="empty">Não foi possível encontrar peixes nesta fotografia.</p><button class="btn wide" id="sc-again">Tirar outra fotografia</button>',function(){$("sc-again").onclick=function(){closeSheet();startSampleScan(defTank)}});return}
+  var an=j.anestesia||{},d0=j.data&&/^\d{4}-\d{2}-\d{2}$/.test(j.data)?j.data:todayKey();
+  function v(x){return x==null?"":String(x).replace(".",",")}
+  var opts=TANKS.slice().sort(byGroup).map(function(t){return t.id});
+  var body='<details class="sc-photo"><summary>Ver fotografia lida</summary><img src="'+url+'" alt=""></details>'+
+    '<p class="hint">Confira os valores. Os duvidosos estão a amarelo. Cada tanque fica com a sua amostragem.</p>'+
+    '<div class="formgrid smp-meta3"><div class="field"><label class="lbl" for="ss-d">Data</label><input id="ss-d" type="date" max="'+todayKey()+'" value="'+d0+'"></div>'+
+      '<div class="field"><label class="lbl" for="ss-anp">Anestesia</label><input id="ss-anp" value="'+esc(an.produto||"")+'" placeholder="Produto"></div>'+
+      '<div class="field"><label class="lbl" for="ss-and">Dose (ppm)</label><input id="ss-and" inputmode="decimal" value="'+v(numOr(an.ppm))+'"></div></div>'+
+    '<div class="formgrid"><div class="field"><label class="lbl" for="ss-temp">Temp. água (°C)</label><input id="ss-temp" inputmode="decimal" value="'+v(numOr(j.temp))+'"></div></div>'+
+    G.map(function(g,gi){
+      return '<div class="ss-grp" data-g="'+gi+'"><div class="ss-gh"><label class="check"><input type="checkbox" data-on="'+gi+'" checked></label>'+
+        '<select data-tk="'+gi+'"><option value="">Tanque?'+(g.raw?' ('+esc(g.raw)+')':'')+'</option>'+opts.map(function(o){return '<option'+(o===g.id?' selected':'')+'>'+o+'</option>'}).join("")+'</select>'+
+        '<span class="ss-n">'+g.I.length+' peixes</span></div>'+
+        '<div class="ind-wrap" style="max-height:none"><table class="indt"><thead><tr><th>Nº</th><th>Peso<small>g</small></th><th>Furca<small>cm</small></th><th>Total<small>cm</small></th><th>Obs.</th></tr></thead><tbody>'+
+        g.I.map(function(x,i){function c(k,val,mode){return '<td><input class="'+(x.dv[{w:"peso",fl:"furca",tl:"total",obs:"obs"}[k]]?'doubt':'')+'" data-gi="'+gi+'" data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+'value="'+esc(k==="obs"?val:v(val))+'"></td>'}
+          return '<tr><td class="n">'+(i+1)+'</td>'+c("w",x.w,"decimal")+c("fl",x.fl,"decimal")+c("tl",x.tl,"decimal")+c("obs",x.obs,"")+'</tr>'}).join("")+'</tbody></table></div></div>'}).join("")+
+    '<button class="btn smp wide" id="ss-save" style="margin-top:12px;justify-content:center">Criar amostragens</button>';
+  openSheet("Folha de amostragem lida",G.length+(G.length===1?" tanque":" tanques")+" · "+G.reduce(function(a,g){return a+g.I.length},0)+" peixes",body,function(m){
+    m.addEventListener("input",function(e){var t=e.target;if(t.dataset.gi==null)return;var g=G[+t.dataset.gi],x=g.I[+t.dataset.r];t.classList.remove("doubt");
+      if(t.dataset.c==="obs")x.obs=t.value;else x[t.dataset.c]=numOr(t.value)});
+    m.querySelectorAll("[data-tk]").forEach(function(sl){sl.onchange=function(){G[+sl.dataset.tk].id=sl.value||null}});
+    m.querySelectorAll("[data-on]").forEach(function(cb){cb.onchange=function(){G[+cb.dataset.on].on=cb.checked;cb.closest(".ss-grp").classList.toggle("off",!cb.checked)}});
+    $("ss-save").onclick=function(){
+      var use=G.filter(function(g){return g.on});if(!use.length){toast("Nenhum tanque selecionado");return}
+      var miss=use.filter(function(g){return !g.id});if(miss.length){toast("Escolha o tanque de todos os grupos");return}
+      var d=$("ss-d").value||todayKey(),t=new Date(d+"T10:00:00").getTime(),anp=$("ss-anp").value.trim()||null,and=numOr($("ss-and").value),temp=numOr($("ss-temp").value),done=[];
+      use.forEach(function(g){var id=g.id,org=(g.sp&&String(g.sp).trim())||tankSpecies(id)||"Peixe";
+        var S={id:newId("s"),t:t,org:org,anP:anp,anD:and,temp:temp,lote:g.lote||null,age:g.age||null,by:me?me.name:"",upd:Date.now(),src:"folha"};
+        var pv=prevSample(id,S);S.nTotal=g.nt!=null?g.nt:(pv&&pv.nTotal!=null?pv.nTotal:null);if(!S.lote&&pv&&pv.lote)S.lote=pv.lote;
+        S.ind=g.I.map(function(x){var o={};if(x.w>0)o.w=x.w;if(x.fl>0)o.fl=x.fl;if(x.tl>0)o.tl=x.tl;if((x.obs||"").trim())o.obs=x.obs.trim();return o}).filter(function(o){return o.w||o.fl||o.tl||o.obs});
+        S.w=S.ind.map(function(x){return x.w}).filter(function(x){return x>0});
+        var t2=tankData(id),A=(t2.samples||[]).concat([clean(S)]).sort(function(a,b){return a.t-b.t});t2.samples=A.slice(-200);t2.updatedAt=Date.now();
+        var c=sampleCalc(S,prevSample(id,S)),n=sampleNo(id,S);logTo(t2,sampleName(n)+" de "+org+" ("+fdShort(S.t)+", folha)"+(c.mean!=null?": peso médio "+nf1(c.mean)+" g":"")+", n="+S.ind.length);
+        sampleToFicha(id,S,c);done.push(BYID[id].label)});
+      persist("Amostragens criadas: "+done.join(", "));closeSheet();renderPanel()};
   });
 }
 /* A amostragem passa para a ficha do tanque (crescimento): peso médio e comprimento total médio (ou à furca) */
@@ -1948,13 +2022,13 @@ function aiGeminiModels(key){
 }
 function aiBusy(e){return /high demand|overloaded|unavailable|try again|503|429|RESOURCE_EXHAUSTED|rate/i.test(String(e&&e.message||e))}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
-function aiRead(dataUrl){
+function aiRead(dataUrl,promptTxt){
   return loadAiCfg().then(function(c){
     if(c&&c._err&&/permission/i.test(c._err))throw new Error("NOPERM");if(!c||!c.key)throw new Error("NOKEY");
-    var b64=dataUrl.split(",")[1],prompt=scanPrompt();
+    var b64=dataUrl.split(",")[1],prompt=promptTxt||scanPrompt();
     if(c.provider==="claude"){
       return fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":c.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-        body:JSON.stringify({model:c.model||"claude-sonnet-5-5",max_tokens:4000,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}},{type:"text",text:prompt}]}]})})
+        body:JSON.stringify({model:c.model||"claude-sonnet-5-5",max_tokens:8000,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}},{type:"text",text:prompt}]}]})})
         .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));return (j.content||[]).map(function(x){return x.text||""}).join("")})});
     }
     function call(model){
