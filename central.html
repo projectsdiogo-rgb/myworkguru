@@ -118,6 +118,7 @@ body.is-repro .top .grp{display:none}
 .ph2{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}.ph2 h3{margin:0;font-size:15px}
 .sx-list{display:flex;flex-direction:column}.sx{display:flex;align-items:center;gap:14px;padding:10px 14px;border-bottom:1px solid var(--line)}.sx:last-child{border-bottom:0}
 .sx-d{width:96px;flex:none;display:flex;flex-direction:column}.sx-d span{font-size:12.5px;color:var(--muted);font-weight:600}.sx-m{flex:1;display:flex;flex-direction:column;min-width:0}.sx-m span{font-size:12.5px;color:var(--muted)}
+.sx-out{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:10px 14px;background:color-mix(in srgb,#f5b428 16%,var(--surface));border-bottom:1px solid var(--line);font-size:13.5px}
 </style>
 </head>
 <body>
@@ -344,11 +345,14 @@ function exportSample(key) { const it = sampleList().find(x => x.id + "|" + x.s.
   download([sampleSheet(it, false)], "Amostragem_" + tk.replace(/\s+/g, "") + "_" + dkey(it.s.t) + ".xlsx"); }
 function exportSamplesEach() { const L = sampleList(); if (!L.length) { toast("Sem amostragens neste período"); return; } const seen = {};
   download(L.map(it => { const sh = sampleSheet(it, true); let n = sh.name, k = 2; while (seen[n]) n = (sh.name.slice(0, 28) + " " + k++); seen[n] = 1; sh.name = n; return sh; }), "Amostragens_" + UI.from + "_a_" + UI.to + ".xlsx"); }
+/* amostragens que existem mas ficam fora do período escolhido (ex.: folha com data antiga) */
+function samplesOutside() { let n = 0, min = null; Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; (S.tanks[id].samples || []).forEach(s => { if (!inPeriod(s.t)) { n++; if (min == null || s.t < min) min = s.t; } }); }); return { n, min }; }
 function viewSamplesList() {
-  const L = sampleList();
-  if (!L.length) return `<div class="panel"><p class="empty">Sem amostragens neste período.</p></div>`;
+  const L = sampleList(), O = samplesOutside();
+  const outNote = O.n ? `<div class="sx-out">${O.n === 1 ? "Há 1 amostragem" : "Há " + O.n + " amostragens"} fora do período escolhido (a mais antiga é de ${fD(O.min)}). <button class="btn ghost" id="sx-widen">Mostrar desde ${fD(O.min)}</button></div>` : "";
+  if (!L.length) return `<div class="panel"><p class="empty">Sem amostragens neste período.</p>${outNote}</div>`;
   return `<div class="panel"><div class="ph2"><h3>Cada amostragem</h3><button class="btn ghost" id="sx-all">${XLS} Todas (uma folha cada)</button></div>
-    <div class="sx-list">${L.map(it => { const s = it.s, c = it.c, og = [...new Set(indOf(s).map(x => x.orig).filter(Boolean))];
+    ${outNote}<div class="sx-list">${L.map(it => { const s = it.s, c = it.c, og = [...new Set(indOf(s).map(x => x.orig).filter(Boolean))];
       return `<div class="sx"><div class="sx-d"><b>${fD(s.t)}</b><span>${esc(BYID[it.id] ? BYID[it.id].label : it.id)}</span></div>
         <div class="sx-m"><b>${esc(it.name)} · ${esc(s.org || "")}</b><span>${[c.n ? c.n + (c.n === 1 ? " peixe" : " peixes") : "", c.mean != null ? "peso médio " + nf(c.mean, 0) + " g" : "", c.flMean != null ? "furca " + nf(c.flMean, 1) + " cm" : "", s.anP || s.anD != null ? "anestesia " + [s.anP, s.anD != null ? s.anD + " mL" : ""].filter(Boolean).join(" ") : "", s.temp != null ? nf(s.temp, 1) + " °C" : "", og.length ? "origem " + og.join(", ") : ""].filter(Boolean).join(" · ")}</span></div>
         <button class="btn" data-sx="${esc(it.id + "|" + s.id)}">${XLS} Excel</button></div>`; }).join("")}</div></div>`;
@@ -701,6 +705,7 @@ function renderNow() {
   if ($("rx-all")) $("rx-all").onclick = () => exportRepro(true);
   c.querySelectorAll("[data-sx]").forEach(b => b.onclick = () => exportSample(b.dataset.sx));
   if ($("sx-all")) $("sx-all").onclick = exportSamplesEach;
+  if ($("sx-widen")) $("sx-widen").onclick = () => { const O = samplesOutside(); if (!O.min) return; UI.from = dkey(Math.min(O.min, dayStart(UI.from))); UI.to = dkey(Date.now()); UI.preset = "custom"; saveUI(); loadPeriod(); render(); };
   if ($("x-all")) $("x-all").onclick = exportAll;
   if ($("x-work")) $("x-work").onclick = exportWorkFormat;
   if ($("x-grid")) $("x-grid").onclick = () => {
