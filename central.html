@@ -169,14 +169,15 @@ function eggCalc(L) {
 }
 /* Amostragens (iguais às da app) */
 function indOf(S) { if (S.ind && S.ind.length) return S.ind.filter(x => x && (x.w > 0 || x.fl > 0 || x.tl > 0 || (x.obs || "").trim())); return (S.w || []).filter(x => x > 0).map(x => ({ w: x })); }
+function indNet(S) { const t = +S.tara || 0; return indOf(S).map(x => t > 0 && x.w > 0 ? Object.assign({}, x, { w: Math.max(0, Math.round((x.w - t) * 10) / 10) }) : x); }
 function statsOf(a) { a = a.filter(x => x > 0); if (!a.length) return null; const m = a.reduce((p, q) => p + q, 0) / a.length; return { n: a.length, mean: m, min: Math.min(...a), max: Math.max(...a), sd: a.length > 1 ? Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / (a.length - 1)) : null }; }
 function sampleCalc(S, prev) {
-  const r = {}, I = indOf(S), w = I.map(x => x.w).filter(x => x > 0);
+  const r = {}, I = indNet(S), w = I.map(x => x.w).filter(x => x > 0);
   const fl = statsOf(I.map(x => x.fl)), tl = statsOf(I.map(x => x.tl)); if (fl) r.flMean = fl.mean; if (tl) r.tlMean = tl.mean;
   const K = I.filter(x => x.w > 0 && (x.fl > 0 || x.tl > 0)).map(x => { const L = x.fl > 0 ? x.fl : x.tl; return 100 * x.w / (L * L * L); }); if (K.length) r.k = K.reduce((a, b) => a + b, 0) / K.length;
   r.nF = 0; r.nM = 0; r.nU = 0; r.def = 0; I.forEach(x => { const o = (x.obs || "").trim(); if (!o) return; const m = o.toUpperCase().match(/^(F|M|N)\s*(\?)?/); if (m) { if (m[2] || m[1] === "N") r.nU++; else if (m[1] === "F") r.nF++; else r.nM++; } if (o.replace(/^(F|M|N)\s*\??/i, "").trim()) r.def++; });
   if (w.length) { r.n = w.length; r.mean = w.reduce((a, b) => a + b, 0) / w.length; r.min = Math.min(...w); r.max = Math.max(...w); r.sd = w.length > 1 ? Math.sqrt(w.reduce((a, b) => a + (b - r.mean) ** 2, 0) / (w.length - 1)) : null; }
-  else if (S.batchG > 0 && S.batchN > 0) { r.n = S.batchN; r.mean = S.batchG / S.batchN; }
+  else if (S.batchG > 0 && S.batchN > 0) { r.n = S.batchN; r.mean = Math.max(0, S.batchG - (+S.tara || 0)) / S.batchN; }
   r.bio = r.mean != null && S.nTotal > 0 ? r.mean * S.nTotal / 1000 : null;
   r.mort = S.dead > 0 ? S.dead / ((S.nTotal || 0) + S.dead) * 100 : (S.dead === 0 ? 0 : null);
   if (prev) { const pc = sampleCalc(prev, null), days = (S.t - prev.t) / 864e5; if (pc.mean > 0 && r.mean > 0 && days >= 1) { r.gDay = (r.mean - pc.mean) / days; r.sgr = (Math.log(r.mean) - Math.log(pc.mean)) / days * 100; } }
@@ -298,12 +299,12 @@ function data_desovas() {
   return { cols, rows };
 }
 function data_amostragens() {
-  const cols = [C("t", "Data", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("org", "Espécie / organismo"), C("no", "Amostragem"), C("lote", "Lote"), C("origs", "Origem dos peixes"), C("n", "Amostrados", { num: 0 }), C("mean", "Peso médio (g)", { num: 2 }), C("sd", "Desvio (g)", { num: 2 }), C("min", "Mín. (g)", { num: 1 }), C("max", "Máx. (g)", { num: 1 }), C("fl", "Comp. furca médio (cm)", { num: 1 }), C("tl", "Comp. total médio (cm)", { num: 1 }), C("k", "Fator K", { num: 2 }), C("sex", "Sexo F/M/?"), C("def", "Com obs./deform.", { num: 0 }), C("nTotal", "Nº no tanque", { num: 0 }), C("bio", "Biomassa (kg)", { num: 2 }), C("dead", "Mortos", { num: 0 }), C("mort", "Mortalidade (%)", { num: 1 }), C("gDay", "Cresc. (g/dia)", { num: 2 }), C("sgr", "TCE (%/dia)", { num: 2 }), C("an", "Anestesia"), C("temp", "Temp. água (°C)", { num: 1 }), C("obs", "Observações", { wrap: 1 }), C("by", "Por")];
+  const cols = [C("t", "Data", { type: "datetime" }), C("tank", "Tanque", { tk: 1 }), C("org", "Espécie / organismo"), C("no", "Amostragem"), C("lote", "Lote"), C("origs", "Origem dos peixes"), C("n", "Amostrados", { num: 0 }), C("mean", "Peso médio (g)", { num: 2 }), C("sd", "Desvio (g)", { num: 2 }), C("min", "Mín. (g)", { num: 1 }), C("max", "Máx. (g)", { num: 1 }), C("fl", "Comp. furca médio (cm)", { num: 1 }), C("tl", "Comp. total médio (cm)", { num: 1 }), C("k", "Fator K", { num: 2 }), C("sex", "Sexo F/M/?"), C("def", "Com obs./deform.", { num: 0 }), C("nTotal", "Nº no tanque", { num: 0 }), C("bio", "Biomassa (kg)", { num: 2 }), C("dead", "Mortos", { num: 0 }), C("mort", "Mortalidade (%)", { num: 1 }), C("gDay", "Cresc. (g/dia)", { num: 2 }), C("sgr", "TCE (%/dia)", { num: 2 }), C("an", "Anestesia"), C("tara", "Tara (g)", { num: 1 }), C("temp", "Temp. água (°C)", { num: 1 }), C("obs", "Observações", { wrap: 1 }), C("by", "Por")];
   const rows = [];
   Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; const L = (S.tanks[id].samples || []).slice().sort((a, b) => a.t - b.t);
     L.forEach((s, i) => { if (!inPeriod(s.t)) return; const prev = L.slice(0, i).filter(x => x.org === s.org).pop() || null, c = sampleCalc(s, prev);
       const k = L.slice(0, i + 1).filter(x => x.org === s.org).length;
-      rows.push({ t: s.t, tank: id, org: s.org || "", no: k === 1 ? "Inicial" : "Amostragem " + k, lote: s.lote || "", origs: [...new Set(indOf(s).map(x => x.orig).filter(Boolean))].join(", "), n: c.n, mean: c.mean, sd: c.sd, min: c.min, max: c.max, fl: c.flMean, tl: c.tlMean, k: c.k, sex: c.nF || c.nM || c.nU ? c.nF + "/" + c.nM + "/" + c.nU : "", def: c.def || null, nTotal: s.nTotal, an: [s.anP, s.anD != null ? s.anD + " mL" : ""].filter(Boolean).join(" "), temp: s.temp, bio: c.bio, dead: s.dead, mort: c.mort, gDay: c.gDay, sgr: c.sgr, obs: s.obs || "", by: s.by || "" }); }); });
+      rows.push({ t: s.t, tank: id, org: s.org || "", no: k === 1 ? "Inicial" : "Amostragem " + k, lote: s.lote || "", origs: [...new Set(indOf(s).map(x => x.orig).filter(Boolean))].join(", "), n: c.n, mean: c.mean, sd: c.sd, min: c.min, max: c.max, fl: c.flMean, tl: c.tlMean, k: c.k, sex: c.nF || c.nM || c.nU ? c.nF + "/" + c.nM + "/" + c.nU : "", def: c.def || null, nTotal: s.nTotal, an: [s.anP, s.anD != null ? s.anD + " mL" : ""].filter(Boolean).join(" "), tara: s.tara || null, temp: s.temp, bio: c.bio, dead: s.dead, mort: c.mort, gDay: c.gDay, sgr: c.sgr, obs: s.obs || "", by: s.by || "" }); }); });
   return { cols, rows };
 }
 /* ---------- Cada amostragem no seu Excel (formato da folha de amostragem) ---------- */
@@ -314,18 +315,18 @@ function sampleList() {
       out.push({ id, s, prev, name: k === 1 ? "Inicial" : "Amostragem " + k, c: sampleCalc(s, prev) }); }); });
   return out.sort((a, b) => b.s.t - a.s.t);
 }
-function byOrigin(s) { const G = [], M = {}; indOf(s).forEach((x, i) => { const k = x.orig || ""; if (!M[k]) { M[k] = { orig: k, n: 0, nos: [], w: [], fl: [], tl: [] }; G.push(M[k]); } const g = M[k]; g.n++; g.nos.push(i + 1); if (x.w > 0) g.w.push(x.w); if (x.fl > 0) g.fl.push(x.fl); if (x.tl > 0) g.tl.push(x.tl); });
+function byOrigin(s) { const G = [], M = {}; indNet(s).forEach((x, i) => { const k = x.orig || ""; if (!M[k]) { M[k] = { orig: k, n: 0, nos: [], w: [], fl: [], tl: [] }; G.push(M[k]); } const g = M[k]; g.n++; g.nos.push(i + 1); if (x.w > 0) g.w.push(x.w); if (x.fl > 0) g.fl.push(x.fl); if (x.tl > 0) g.tl.push(x.tl); });
   const avg = (a) => a.length ? a.reduce((p, q) => p + q, 0) / a.length : null; return G.map(g => ({ orig: g.orig, n: g.n, range: g.nos[0] === g.nos[g.nos.length - 1] ? String(g.nos[0]) : g.nos[0] + "–" + g.nos[g.nos.length - 1], w: avg(g.w), fl: avg(g.fl), tl: avg(g.tl) })); }
 function sampleSheet(it, uniq) {
-  const s = it.s, c = it.c, I = indOf(s), hasOrig = I.some(x => x.orig), r1 = (v, d) => v == null ? "" : Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
+  const s = it.s, c = it.c, I = indNet(s), G = indOf(s), tara = +s.tara || 0, hasOrig = I.some(x => x.orig), r1 = (v, d) => v == null ? "" : Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
   const L = (l) => ({ v: l, s: 9 }), Vv = (v) => ({ v: v == null ? "" : v, s: 12 });
   const rows = [[{ v: "AMOSTRAGEM — " + it.name.toUpperCase(), s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }], [],
     [L("DATA:"), Vv(fD(s.t))], [L("TANQUE:"), Vv(BYID[it.id] ? BYID[it.id].label : it.id)], [L("ESPÉCIE:"), Vv(s.org || "")], [L("LOTE:"), Vv(s.lote || "")], [L("IDADE:"), Vv(s.age || "")],
-    [L("Nº DE INDIVÍDUOS NO TANQUE:"), Vv(s.nTotal != null ? s.nTotal : "")], [L("ANESTESIA:"), Vv(s.anP || "")], [L("DOSE (mL):"), Vv(s.anD != null ? s.anD : "")], [L("TEMPERATURA DA ÁGUA (°C):"), Vv(s.temp != null ? s.temp : "")], []];
-  const hdr = ["Nº PEIXES"].concat(hasOrig ? ["ORIGEM"] : []).concat(["PESO (g)", "COMP. FURCA (cm)", "COMP. TOTAL (cm)", "FATOR K", "OBS./DEFORMAÇÕES"]);
+    [L("Nº DE INDIVÍDUOS NO TANQUE:"), Vv(s.nTotal != null ? s.nTotal : "")], [L("ANESTESIA:"), Vv(s.anP || "")], [L("DOSE (mL):"), Vv(s.anD != null ? s.anD : "")], [L("TARA DESCONTADA (g):"), Vv(tara ? tara : "")], [L("TEMPERATURA DA ÁGUA (°C):"), Vv(s.temp != null ? s.temp : "")], []];
+  const hdr = ["Nº PEIXES"].concat(hasOrig ? ["ORIGEM"] : []).concat(tara ? ["PESO BALANÇA (g)"] : []).concat(["PESO (g)", "COMP. FURCA (cm)", "COMP. TOTAL (cm)", "FATOR K", "OBS./DEFORMAÇÕES"]);
   rows.push(hdr.map(h => ({ v: h, s: 6 })));
   I.forEach((x, i) => { const Lk = x.fl > 0 ? x.fl : x.tl, K = x.w > 0 && Lk > 0 ? 100 * x.w / (Lk * Lk * Lk) : null;
-    rows.push([{ v: i + 1, s: 7 }].concat(hasOrig ? [{ v: x.orig || "", s: 11 }] : []).concat([{ v: x.w != null ? x.w : "", s: 11 }, { v: x.fl != null ? x.fl : "", s: x.fl != null ? 8 : 11 }, { v: x.tl != null ? x.tl : "", s: x.tl != null ? 8 : 11 }, { v: K != null ? r1(K, 2) : "", s: 11 }, { v: x.obs || "", s: 12 }])); });
+    rows.push([{ v: i + 1, s: 7 }].concat(hasOrig ? [{ v: x.orig || "", s: 11 }] : []).concat(tara ? [{ v: G[i] && G[i].w != null ? G[i].w : "", s: 11 }] : []).concat([{ v: x.w != null ? x.w : "", s: 11 }, { v: x.fl != null ? x.fl : "", s: x.fl != null ? 8 : 11 }, { v: x.tl != null ? x.tl : "", s: x.tl != null ? 8 : 11 }, { v: K != null ? r1(K, 2) : "", s: 11 }, { v: x.obs || "", s: 12 }])); });
   rows.push([]);
   rows.push([{ v: "RESUMO", s: 6 }, { v: "", s: 6 }]);
   const R = [["Peixes amostrados", c.n || I.length], ["Peso médio (g)", r1(c.mean, 1)], ["Desvio padrão (g)", r1(c.sd, 1)], ["Peso mín. – máx. (g)", c.min != null ? r1(c.min, 0) + " – " + r1(c.max, 0) : ""],
@@ -337,7 +338,7 @@ function sampleSheet(it, uniq) {
   if (s.obs) { rows.push([]); rows.push([L("OBSERVAÇÕES:"), Vv(s.obs)]); }
   if (s.by) rows.push([{ v: "Registado por: " + s.by, s: 0 }]);
   const tk = BYID[it.id] ? BYID[it.id].label : it.id, dd = fD(s.t).slice(0, 5).replace("/", "-");
-  return { name: uniq ? (tk + " " + dd).slice(0, 31) : "Amostragem", plain: true, widths: [30, hasOrig ? 10 : 12, 12, 16, 16, 12, 30], rows };
+  return { name: uniq ? (tk + " " + dd).slice(0, 31) : "Amostragem", plain: true, widths: [30].concat(hasOrig ? [10] : []).concat(tara ? [16] : []).concat([12, 16, 16, 12, 30]), rows };
 }
 function exportSample(key) { const it = sampleList().find(x => x.id + "|" + x.s.id === key); if (!it) return; const tk = BYID[it.id] ? BYID[it.id].label : it.id;
   download([sampleSheet(it, false)], "Amostragem_" + tk.replace(/\s+/g, "") + "_" + dkey(it.s.t) + ".xlsx"); }
@@ -353,9 +354,9 @@ function viewSamplesList() {
         <button class="btn" data-sx="${esc(it.id + "|" + s.id)}">${XLS} Excel</button></div>`; }).join("")}</div></div>`;
 }
 function data_individuos() {
-  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("org", "Espécie / organismo"), C("i", "Nº", { num: 0 }), C("orig", "Origem"), C("w", "Peso (g)", { num: 1 }), C("fl", "Comp. furca (cm)", { num: 1 }), C("tl", "Comp. total (cm)", { num: 1 }), C("k", "Fator K", { num: 2 }), C("obs", "Obs./deformações", { wrap: 1 })];
+  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("org", "Espécie / organismo"), C("i", "Nº", { num: 0 }), C("orig", "Origem"), C("wb", "Peso balança (g)", { num: 1 }), C("tara", "Tara (g)", { num: 1 }), C("w", "Peso (g)", { num: 1 }), C("fl", "Comp. furca (cm)", { num: 1 }), C("tl", "Comp. total (cm)", { num: 1 }), C("k", "Fator K", { num: 2 }), C("obs", "Obs./deformações", { wrap: 1 })];
   const rows = [];
-  Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; (S.tanks[id].samples || []).forEach(s => { if (!inPeriod(s.t)) return; indOf(s).forEach((x, i) => { const L = x.fl > 0 ? x.fl : x.tl; rows.push({ t: s.t, tank: id, org: s.org || "", i: x.no || i + 1, orig: x.orig || "", w: x.w || null, fl: x.fl || null, tl: x.tl || null, k: x.w > 0 && L > 0 ? 100 * x.w / (L * L * L) : null, obs: x.obs || "" }); }); }); });
+  Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; (S.tanks[id].samples || []).forEach(s => { if (!inPeriod(s.t)) return; const G = indOf(s); indNet(s).forEach((x, i) => { const L = x.fl > 0 ? x.fl : x.tl; rows.push({ t: s.t, tank: id, org: s.org || "", i: i + 1, orig: x.orig || "", wb: s.tara ? G[i].w || null : null, tara: s.tara || null, w: x.w || null, fl: x.fl || null, tl: x.tl || null, k: x.w > 0 && L > 0 ? 100 * x.w / (L * L * L) : null, obs: x.obs || "" }); }); }); });
   return { cols, rows };
 }
 function data_pesagens() {
