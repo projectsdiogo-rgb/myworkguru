@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261221114002";
+var APP_VERSION="20261221122232";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1370,7 +1370,7 @@ function openSample(id,sid){
     '<div class="lbl" style="margin-top:12px">'+(isImta?'Organismo':'Espécie')+'</div><div class="smp-orgs" id="s-orgs">'+allOrgs.map(function(o){return '<button type="button" class="tkc'+(o===S.org?' on':'')+'" data-org="'+esc(o)+'">'+esc(o)+'</button>'}).join("")+
       '<input id="s-org" maxlength="40" placeholder="Outro…" value="'+(allOrgs.indexOf(S.org)<0?esc(S.org||""):"")+'"></div>'+
     '<div class="formgrid smp-meta">'+F("s-lote","Lote",S.lote,"","","")+F("s-age","Idade",S.age,"Ex.: 2 anos","","")+F("s-nt","Nº no tanque",S.nTotal,"","numeric","")+F("s-dead","Mortos",S.dead,"desde a anterior","numeric","")+'</div>'+
-    '<div class="formgrid smp-meta3">'+F("s-anp","Anestesia",S.anP,"Produto","","")+F("s-and","Dose (ppm)",S.anD,"Ex.: 500","decimal","")+F("s-temp","Temp. água (°C)",S.temp,"Ex.: 24,5","decimal","")+'</div>'+
+    '<div class="formgrid smp-meta3">'+F("s-anp","Anestesia",S.anP,"Produto","","")+F("s-and","Dose (mL)",S.anD,"Ex.: 500","decimal","")+F("s-temp","Temp. água (°C)",S.temp,"Ex.: 24,5","decimal","")+'</div>'+
     '<div class="lbl" style="margin-top:14px;display:flex;justify-content:space-between;align-items:baseline">Indivíduos <small id="s-indn" style="text-transform:none;letter-spacing:0"></small></div>'+
     (readOnly?'':'<div class="ind-mode" role="tablist"><button type="button" data-im="one">Peixe a peixe</button><button type="button" data-im="tab">Tabela</button></div>')+
     '<div id="ind-area"></div>'+
@@ -1482,14 +1482,14 @@ function openSample(id,sid){
 function samplePrompt(defTank){
   var T=TANKS.map(function(t){return t.id}).join(", ");
   return "És um assistente que lê folhas de AMOSTRAGEM de peixes de uma instalação de aquacultura (escritas à mão sobre uma tabela impressa).\n"+
-   "Cabeçalho possível: DATA, TANQUE, ESPÉCIE, LOTE, IDADE, Nº DE INDIVÍDUOS NO TANQUE. Pode haver notas soltas, por ex. 'anestesia 500ppm' e 'temp = 24,5' (temperatura da água em °C).\n"+
+   "Cabeçalho possível: DATA, TANQUE, ESPÉCIE, LOTE, IDADE, Nº DE INDIVÍDUOS NO TANQUE. Pode haver notas soltas, por ex. 'anestesia 500ppm' ou 'anestesia 500 ml' (a quantidade de anestésico usada — devolve só o número, em \"dose\") e 'temp = 24,5' (temperatura da água em °C).\n"+
    "Tabela: colunas Nº PEIXES, PESO (g), COMP. FURCA (cm), COMP. TOTAL (cm), OBS./DEFORMAÇÕES. Nas observações aparecem letras como F, M, F?, M?, n, n? (sexo) e notas (ex.: 'sangue + esperma', 'deficiência coluna', 'escoliose') — notas escritas ao lado de uma linha pertencem a essa linha.\n"+
    "TANQUE DA AMOSTRAGEM: é o tanque do cabeçalho ou um nome de tanque escrito à parte no topo/canto da folha (ex.: 'R7')"+(defTank?"; se não houver, usa "+defTank:"")+".\n"+
    "ORIGEM: na margem esquerda podem estar escritos outros tanques (ex.: 'PP1', 'PP2', 'PP3'), junto ao primeiro peixe de cada grupo, com grupos separados por linhas vazias ou '#'. Isso indica o TANQUE DE ORIGEM desses peixes: cada peixe fica com a origem do grupo onde está, até ao grupo seguinte.\n"+
    "Tanques possíveis (usa exatamente estes nomes): "+T+". Normaliza 'PP 1', 'pp1' → 'PP1', etc.\n"+
    "Regras: lê apenas o que está escrito; ignora linhas vazias; não inventes valores; vírgula decimal = ponto (48,5 → 48.5); se um número estiver ilegível ou ambíguo, devolve o melhor palpite e põe o nome do campo em \"duvida\" (\"peso\", \"furca\", \"total\", \"obs\" ou \"origem\"). Data em AAAA-MM-DD.\n"+
    "Responde só com JSON neste formato:\n"+
-   "{\"data\":\"2026-10-01\",\"tanque\":\"R7\",\"especie\":null,\"lote\":null,\"idade\":null,\"n_tanque\":null,\"anestesia\":{\"produto\":\"anestesia\",\"ppm\":500},\"temp\":24.5,\"individuos\":[{\"n\":1,\"origem\":\"PP1\",\"peso\":2210,\"furca\":48.5,\"total\":52.5,\"obs\":\"F\",\"duvida\":[]}]}";
+   "{\"data\":\"2026-10-01\",\"tanque\":\"R7\",\"especie\":null,\"lote\":null,\"idade\":null,\"n_tanque\":null,\"anestesia\":{\"produto\":\"anestesia\",\"dose\":500},\"temp\":24.5,\"individuos\":[{\"n\":1,\"origem\":\"PP1\",\"peso\":2210,\"furca\":48.5,\"total\":52.5,\"obs\":\"F\",\"duvida\":[]}]}";
 }
 function startSampleScan(defTank){
   if(readOnly){toast("Só leitura — não tem permissão para alterar");return}
@@ -1523,7 +1523,7 @@ function showSampleReview(j,url,defTank){
     '<div class="formgrid"><div class="field"><label class="lbl" for="ss-tk">Tanque da amostragem</label><select id="ss-tk" class="ss-sel"><option value="">Escolher…</option>'+opts.map(function(o){return '<option'+(o===dest?' selected':'')+'>'+o+'</option>'}).join("")+'</select></div>'+
       '<div class="field"><label class="lbl" for="ss-d">Data</label><input id="ss-d" type="date" max="'+todayKey()+'" value="'+d0+'"></div></div>'+
     '<div class="formgrid smp-meta3"><div class="field"><label class="lbl" for="ss-anp">Anestesia</label><input id="ss-anp" value="'+esc(an.produto||"")+'" placeholder="Produto"></div>'+
-      '<div class="field"><label class="lbl" for="ss-and">Dose (ppm)</label><input id="ss-and" inputmode="decimal" value="'+v(numOr(an.ppm))+'"></div>'+
+      '<div class="field"><label class="lbl" for="ss-and">Dose (mL)</label><input id="ss-and" inputmode="decimal" value="'+v(numOr(an.dose!=null?an.dose:an.ppm))+'"></div>'+
       '<div class="field"><label class="lbl" for="ss-temp">Temp. (°C)</label><input id="ss-temp" inputmode="decimal" value="'+v(numOr(j.temp))+'"></div></div>'+
     (origins.length?'<div class="ewarn" style="margin-top:10px">Peixes vindos de <b>'+origins.map(esc).join(", ")+'</b> — ficam numa só amostragem, com a coluna <b>Origem</b>.'+
       '<label class="check" style="margin-top:6px"><input type="checkbox" id="ss-split"> Em vez disso, criar uma amostragem em cada tanque de origem</label></div>':'')+
