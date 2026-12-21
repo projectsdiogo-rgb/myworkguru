@@ -662,7 +662,13 @@ function shell() {
   </div><div class="content" id="content"></div></main></div>`;
   document.querySelectorAll("[data-sec]").forEach(b => b.onclick = () => { UI.sec = b.dataset.sec; saveUI(); loadPeriod(); render(); window.scrollTo(0, 0); });
   document.querySelectorAll("[data-pre]").forEach(b => b.onclick = () => { setPreset(b.dataset.pre); saveUI(); loadPeriod(); render(); });
-  $("from").onchange = $("to").onchange = () => { let f = $("from").value, t = $("to").value; if (!f || !t) return; if (f > t) [f, t] = [t, f]; UI.from = f; UI.to = t; UI.preset = "custom"; saveUI(); loadPeriod(); render(); };
+  /* datas escritas à mão: só aplica quando a data está completa e é plausível (não a cada tecla) */
+  const okDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && +v.slice(0, 4) >= 2020 && v <= dkey(Date.now() + 366 * 864e5);
+  let dT = null;
+  const commitDates = () => { clearTimeout(dT); let f = $("from").value, t = $("to").value; if (!okDate(f) || !okDate(t)) return; if (f > t) [f, t] = [t, f]; if (f === UI.from && t === UI.to) return; UI.from = f; UI.to = t; UI.preset = "custom"; saveUI(); loadPeriod(); render(); };
+  ["from", "to"].forEach(k => { const el = $(k); el.addEventListener("input", () => { clearTimeout(dT); dT = setTimeout(() => { if (document.activeElement !== el) commitDates(); }, 900); });
+    el.addEventListener("change", () => { clearTimeout(dT); dT = setTimeout(commitDates, 900); }); el.addEventListener("blur", () => setTimeout(commitDates, 50));
+    el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); commitDates(); el.blur(); } }); });
   $("grp").onchange = () => { UI.grp = $("grp").value; if (UI.tank && UI.grp && BYID[UI.tank].group !== UI.grp) UI.tank = ""; saveUI(); render(); };
   $("tank").onchange = () => { UI.tank = $("tank").value; saveUI(); render(); };
   let qt; $("q").oninput = () => { clearTimeout(qt); qt = setTimeout(() => { UI.q = $("q").value; render(); }, 200); };
@@ -677,7 +683,7 @@ function renderNow() {
   document.querySelectorAll("[data-sec]").forEach(b => b.classList.toggle("on", b.dataset.sec === UI.sec));
   document.body.classList.toggle("is-repro", UI.sec === "repro");
   document.querySelectorAll("[data-pre]").forEach(b => b.classList.toggle("on", b.dataset.pre === UI.preset));
-  $("from").value = UI.from; $("to").value = UI.to; $("from").max = $("to").max = dkey(Date.now()); $("grp").value = UI.grp; $("tank").value = UI.tank;
+  if (document.activeElement !== $("from")) $("from").value = UI.from; if (document.activeElement !== $("to")) $("to").value = UI.to; $("from").max = $("to").max = dkey(Date.now()); $("grp").value = UI.grp; $("tank").value = UI.tank;
   [...$("tank").options].forEach(o => { o.hidden = !!(o.value && UI.grp && BYID[o.value].group !== UI.grp); });
   if (!S.ready.tanks) { c.innerHTML = `<div class="empty">A carregar dados…</div>`; return; }
   const y = window.scrollY; c.innerHTML = viewSection(UI.sec); window.scrollTo(0, y);
@@ -689,7 +695,7 @@ function renderNow() {
   c.querySelectorAll("[data-ov]").forEach(b => b.onclick = () => { UI.oxyView = b.dataset.ov; saveUI(); render(); });
   c.querySelectorAll("[data-op]").forEach(b => b.onclick = () => { UI.oxyParam = b.dataset.op; saveUI(); render(); });
   c.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => { UI.rTank = b.dataset.rt; saveUI(); render(); });
-  if ($("rm")) $("rm").onchange = () => { if (!$("rm").value) return; UI.rMonth = $("rm").value; saveUI(); loadPeriod(); render(); };
+  if ($("rm")) { const rmGo = () => { const v = $("rm").value; if (!/^\d{4}-\d{2}$/.test(v) || +v.slice(0, 4) < 2020 || v === UI.rMonth) return; UI.rMonth = v; saveUI(); loadPeriod(); render(); }; $("rm").onblur = rmGo; $("rm").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); rmGo(); } }; $("rm").onchange = () => { if (document.activeElement !== $("rm")) rmGo(); else setTimeout(() => { if (document.activeElement === $("rm")) return; rmGo(); }, 0); clearTimeout(window._rmT); window._rmT = setTimeout(() => { if (+String($("rm").value).slice(0, 4) >= 2020) rmGo(); }, 1200); }; }
   if ($("rx-one")) $("rx-one").onclick = () => exportRepro(false);
   if ($("rx-all")) $("rx-all").onclick = () => exportRepro(true);
   c.querySelectorAll("[data-sx]").forEach(b => b.onclick = () => exportSample(b.dataset.sx));
