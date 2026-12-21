@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261220213152";
+var APP_VERSION="20261221114002";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1506,7 +1506,7 @@ function runSampleScan(file,defTank){
   openSheet("A ler a folha…","Folhas com muitos peixes podem demorar até um minuto",'<div class="scan-wait"><div class="spin"></div><p id="sc-st">A preparar a fotografia…</p></div>',function(){});
   prepScan(file).then(function(url){if($("sc-st"))$("sc-st").textContent="A ler os valores…";return aiRead(url,samplePrompt(defTank)).then(function(j){return{j:j,url:url}})})
   .then(function(res){showSampleReview(res.j,res.url,defTank)})
-  .catch(function(e){var msg=e&&e.message==="NOPERM"?"A sua conta não tem permissão para usar a leitura de folhas.":e&&e.message==="NOKEY"?"A leitura de folhas não está configurada.":aiBusy(e)?"O serviço de leitura está muito ocupado. Espere um minuto e tente de novo.":"Não foi possível ler a folha: "+(e&&e.message||e);
+  .catch(function(e){var msg=aiErrMsg(e);
     openSheet("Leitura da folha","",'<p class="empty" style="color:var(--alert)">'+esc(msg)+'</p><div class="scan-pick"><button class="btn" id="sc-retry">Tentar de novo com a mesma fotografia</button><button class="btn ghost" id="sc-again">Usar outra fotografia</button></div>',function(){$("sc-retry").onclick=function(){closeSheet();runSampleScan(file,defTank)};$("sc-again").onclick=function(){closeSheet();startSampleScan(defTank)}})});
 }
 function showSampleReview(j,url,defTank){
@@ -2044,12 +2044,12 @@ function openAiSettings(){
 /* Preparar a fotografia: no máximo 2000 px, tons de cinzento e contraste esticado (a letra fica mais nítida) */
 function prepScan(file){
   return loadImg(file).then(function(img){
-    var W=img.naturalWidth,H=img.naturalHeight,r=Math.min(1,2000/Math.max(W,H)),w=Math.round(W*r),h=Math.round(H*r),c=document.createElement("canvas");c.width=w;c.height=h;
+    var W=img.naturalWidth,H=img.naturalHeight,r=Math.min(1,1800/Math.max(W,H)),w=Math.round(W*r),h=Math.round(H*r),c=document.createElement("canvas");c.width=w;c.height=h;
     var g=c.getContext("2d");g.drawImage(img,0,0,w,h);var D=g.getImageData(0,0,w,h),d=D.data,hist=new Array(256).fill(0),i;
     for(i=0;i<d.length;i+=4){var y=Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2]);d[i]=y;hist[y]++}
     var tot=w*h,lo=0,hi=255,acc=0;for(i=0;i<256;i++){acc+=hist[i];if(acc>tot*.01){lo=i;break}}acc=0;for(i=255;i>=0;i--){acc+=hist[i];if(acc>tot*.01){hi=i;break}}
     var sc=hi>lo?255/(hi-lo):1;for(i=0;i<d.length;i+=4){var v=Math.max(0,Math.min(255,(d[i]-lo)*sc));d[i]=d[i+1]=d[i+2]=v}
-    g.putImageData(D,0,0);return c.toDataURL("image/jpeg",.88);
+    g.putImageData(D,0,0);return c.toDataURL("image/jpeg",.82);
   });
 }
 function scanPrompt(){
@@ -2066,40 +2066,67 @@ function scanPrompt(){
 }
 /* Lista de modelos Gemini que aceitam imagens, do melhor para o pior (os nomes mudam com frequência).
    Se um estiver sobrecarregado, a leitura tenta o seguinte. */
+/* Lista de modelos Flash disponíveis para a chave (guardada 12 h para poupar pedidos) */
 function aiGeminiModels(key){
   if(aiCfg&&aiCfg.model)return Promise.resolve([aiCfg.model]);
-  return fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",{headers:{"x-goog-api-key":key}}).then(function(r){return r.json()}).then(function(j){
-    var L=(j.models||[]).filter(function(m){var n=m.name.replace("models/","");return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0&&/^gemini-/.test(n)&&!/embed|tts|audio|image-gen|imagen|live|native|aqa|exp|robotics|computer/i.test(n)}).map(function(m){return m.name.replace("models/","")});
+  try{var ck=JSON.parse(localStorage.getItem("ai_models")||"null");if(ck&&ck.k===key.slice(-6)&&Date.now()-ck.t<12*36e5&&ck.m&&ck.m.length)return Promise.resolve(ck.m)}catch(e){}
+  return fetchT("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",{headers:{"x-goog-api-key":key}},15000).then(function(r){return r.json()}).then(function(j){
+    var L=(j.models||[]).filter(function(m){var n=m.name.replace("models/","");return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0&&/^gemini-/.test(n)&&!/embed|tts|audio|image|imagen|live|native|aqa|exp|robotics|computer|transcribe/i.test(n)}).map(function(m){return m.name.replace("models/","")});
     function ver(n){var m=n.match(/^gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0}
-    function rank(n){return /flash/.test(n)&&!/lite/.test(n)?3:/pro/.test(n)?2:/lite/.test(n)?1:2}
-    L.sort(function(a,b){return (ver(b)-ver(a))||(rank(b)-rank(a))||(/preview/.test(a)-/preview/.test(b))});
-    /* Só modelos "Flash" (os do nível gratuito); os Pro e topo de gama ficam de fora */
-    var flash=L.filter(function(n){return /flash/.test(n)&&!/lite/.test(n)}),lite=L.filter(function(n){return /flash-lite/.test(n)});
-    var out=flash.slice(0,3).concat(lite.slice(0,2));return out.length?out:["gemini-2.5-flash"];
-  }).catch(function(){return ["gemini-2.5-flash"]});
+    L.sort(function(a,b){return (ver(b)-ver(a))||(/preview/.test(a)-/preview/.test(b))});
+    /* Só modelos "Flash" (nível gratuito). Alterna Flash e Flash-Lite: cada modelo tem a sua capacidade e o seu limite */
+    var flash=L.filter(function(n){return /flash/.test(n)&&!/lite/.test(n)}).slice(0,3),lite=L.filter(function(n){return /flash-lite/.test(n)}).slice(0,3),out=[];
+    for(var i=0;i<3;i++){if(flash[i])out.push(flash[i]);if(lite[i])out.push(lite[i])}
+    if(!out.length)out=["gemini-2.5-flash","gemini-2.5-flash-lite"];
+    try{localStorage.setItem("ai_models",JSON.stringify({k:key.slice(-6),t:Date.now(),m:out}))}catch(e){}
+    return out;
+  }).catch(function(){return ["gemini-2.5-flash","gemini-2.5-flash-lite"]});
 }
-function aiBusy(e){return /high demand|overloaded|unavailable|try again|503|429|RESOURCE_EXHAUSTED|rate/i.test(String(e&&e.message||e))}
+/* fetch com limite de tempo (no telemóvel, um pedido preso dá "Load failed") */
+function fetchT(url,opt,ms){var ac=typeof AbortController!=="undefined"?new AbortController():null,o=Object.assign({},opt||{});if(ac)o.signal=ac.signal;var tm=setTimeout(function(){if(ac)ac.abort()},ms||60000);
+  return fetch(url,o).then(function(r){clearTimeout(tm);return r},function(e){clearTimeout(tm);throw new Error(e&&e.name==="AbortError"?"timeout":(e&&e.message)||"network")})}
+/* erros que valem nova tentativa: serviço ocupado, limite por minuto, rede instável, tempo esgotado */
+function aiBusy(e){return /high demand|overloaded|unavailable|try again|503|500|502|504|429|RESOURCE_EXHAUSTED|rate|quota|Load failed|Failed to fetch|NetworkError|network|timeout|aborted|internal/i.test(String(e&&e.message||e))}
+function aiDailyOut(e){return /per ?day|PerDay|daily/i.test(String(e&&e.message||e))}
+function aiErrMsg(e){var m=String(e&&e.message||e);
+  if(m==="NOPERM")return "A sua conta não tem permissão para usar a leitura de folhas. Peça ao administrador o papel de Editor.";
+  if(m==="NOKEY")return "A leitura de folhas não está configurada (ou não foi possível obter a chave — verifique a internet).";
+  if(/Load failed|Failed to fetch|NetworkError|network|timeout|aborted/i.test(m))return "A ligação à internet falhou a meio do envio. Verifique a rede (Wi-Fi ou dados) e toque em “Tentar de novo” — não precisa de tirar outra fotografia.";
+  if(aiDailyOut(e))return "Atingiu o limite diário gratuito de leituras. Volta a funcionar amanhã de manhã (por volta das 8h).";
+  if(aiBusy(e))return "O serviço de leitura (Gemini) está muito ocupado neste momento. Espere um minuto e toque em “Tentar de novo” — a fotografia pode ser a mesma.";
+  if(/API key|API_KEY|permission|403|401/i.test(m))return "A chave de acesso foi recusada. Confirme a chave em 📷 Leitura de folhas (IA).";
+  return "Não foi possível ler a folha: "+m}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+/* modelos que já esgotaram o limite diário hoje (não se volta a tentar até amanhã) */
+function aiSpent(){try{var o=JSON.parse(localStorage.getItem("ai_spent")||"{}");return o.d===todayKey()?o.m||[]:[]}catch(e){return []}}
+function aiMarkSpent(m){try{var L=aiSpent();if(L.indexOf(m)<0)L.push(m);localStorage.setItem("ai_spent",JSON.stringify({d:todayKey(),m:L}))}catch(e){}}
 function aiRead(dataUrl,promptTxt){
   return loadAiCfg().then(function(c){
     if(c&&c._err&&/permission/i.test(c._err))throw new Error("NOPERM");if(!c||!c.key)throw new Error("NOKEY");
     var b64=dataUrl.split(",")[1],prompt=promptTxt||scanPrompt();
+    function st(t){if($("sc-st"))$("sc-st").textContent=t}
     if(c.provider==="claude"){
-      return fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":c.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-        body:JSON.stringify({model:c.model||"claude-sonnet-5-5",max_tokens:8000,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}},{type:"text",text:prompt}]}]})})
+      return fetchT("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":c.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body:JSON.stringify({model:c.model||"claude-sonnet-5-5",max_tokens:8000,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}},{type:"text",text:prompt}]}]})},120000)
         .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));return (j.content||[]).map(function(x){return x.text||""}).join("")})});
     }
     function call(model){
-      return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":c.key},
-        body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}})})
-        .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));var p=(((j.candidates||[])[0]||{}).content||{}).parts||[];return p.map(function(x){return x.text||""}).join("")})});
+      return fetchT("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":c.key},
+        body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}})},90000)
+        .then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));var p=(((j.candidates||[])[0]||{}).content||{}).parts||[];var t=p.map(function(x){return x.text||""}).join("");if(!t)throw new Error("unavailable: resposta vazia");return t})});
     }
     return aiGeminiModels(c.key).then(function(models){
-      var tries=[];models.forEach(function(m,i){tries.push([m,0]);if(i===0)tries.push([m,2500])});tries.push([models[0],6000]);
-      var lastErr=null;
-      function next(i){if(i>=tries.length)throw lastErr||new Error("Sem resposta");var t=tries[i];
-        if($("sc-st"))$("sc-st").textContent=i?"O serviço está ocupado, a tentar de novo ("+(i+1)+")…":"A ler os valores…";
-        return sleep(t[1]).then(function(){return call(t[0])}).catch(function(e){lastErr=e;if(aiBusy(e))return next(i+1);throw e})}
+      var spent=aiSpent(),M=models.filter(function(m){return spent.indexOf(m)<0});if(!M.length)M=models.slice();
+      /* até 9 tentativas, a rodar pelos modelos, com esperas crescentes (≈ 1 min 30 no total) */
+      var waits=[0,0,1500,2500,4000,6000,8000,10000,12000],lastErr=null,t0=Date.now();
+      function next(i){
+        if(i>=waits.length||!M.length)throw lastErr||new Error("Sem resposta");
+        var model=M[i%M.length];
+        st(i?"O serviço está ocupado — a tentar outra vez ("+(i+1)+"/"+waits.length+")…":"A ler os valores…");
+        return sleep(waits[i]).then(function(){return call(model)}).catch(function(e){lastErr=e;
+          if(aiDailyOut(e)){aiMarkSpent(model);M=M.filter(function(x){return x!==model});return next(i)}
+          if(aiBusy(e)&&Date.now()-t0<150000)return next(i+1);throw e});
+      }
       return next(0);
     });
   }).then(function(txt){
@@ -2136,7 +2163,7 @@ function runScan(file){
   openSheet("A ler a folha…","Pode demorar uns segundos",'<div class="scan-wait"><div class="spin"></div><p id="sc-st">A preparar a fotografia…</p></div>',function(){});
   prepScan(file).then(function(url){if($("sc-st"))$("sc-st").textContent="A ler os valores…";return aiRead(url).then(function(j){return{j:j,url:url}})})
   .then(function(res){showScanReview(res.j,res.url)})
-  .catch(function(e){var msg=e&&e.message==="NOPERM"?"A sua conta não tem permissão para usar a leitura de folhas. Peça ao administrador para lhe dar o papel de Editor.":e&&e.message==="NOKEY"?"A leitura de folhas não está configurada (ou não foi possível obter a chave — verifique a internet e tente de novo).":aiBusy(e)?"O serviço de leitura (Gemini) está muito ocupado neste momento. Espere um minuto e tente de novo — a fotografia pode ser a mesma.":/API key|API_KEY|permission|403|401/i.test(String(e&&e.message))?"A chave de acesso foi recusada. Confirme a chave em 📷 Leitura de folhas (IA).":"Não foi possível ler a folha: "+(e&&e.message||e);
+  .catch(function(e){var msg=aiErrMsg(e);
     openSheet("Leitura da folha","",'<p class="empty" style="color:var(--alert)">'+esc(msg)+'</p>'+(aiBusy(e)?'':'<p class="hint">Se o problema for a fotografia: folha inteira, de frente, com boa luz e sem sombras.</p>')+
       '<div class="scan-pick"><button class="btn" id="sc-retry">Tentar de novo com a mesma fotografia</button><button class="btn ghost" id="sc-again">Usar outra fotografia</button></div>',function(){$("sc-retry").onclick=function(){closeSheet();runScan(file)};$("sc-again").onclick=function(){closeSheet();startScan()}})});
 }
