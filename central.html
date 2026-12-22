@@ -383,11 +383,12 @@ function sampleList() {
 }
 function byOrigin(s) { const G = [], M = {}; indNet(s).forEach((x, i) => { const k = x.orig || ""; if (!M[k]) { M[k] = { orig: k, n: 0, nos: [], w: [], fl: [], tl: [] }; G.push(M[k]); } const g = M[k]; g.n++; g.nos.push(i + 1); if (x.w > 0) g.w.push(x.w); if (x.fl > 0) g.fl.push(x.fl); if (x.tl > 0) g.tl.push(x.tl); });
   const avg = (a) => a.length ? a.reduce((p, q) => p + q, 0) / a.length : null; return G.map(g => ({ orig: g.orig, n: g.n, range: g.nos[0] === g.nos[g.nos.length - 1] ? String(g.nos[0]) : g.nos[0] + "–" + g.nos[g.nos.length - 1], w: avg(g.w), fl: avg(g.fl), tl: avg(g.tl) })); }
+const serialD = (ms) => { const d = new Date(ms); return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 864e5); };
 function sampleSheet(it, uniq) {
   const s = it.s, c = it.c, I = indNet(s), G = indOf(s), tara = hasTara(s), hasOrig = I.some(x => x.orig || x.dest), r1 = (v, d) => v == null ? "" : Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
   const L = (l) => ({ v: l, s: 9 }), Vv = (v) => ({ v: v == null ? "" : v, s: 12 });
   const rows = [[{ v: "AMOSTRAGEM — " + it.name.toUpperCase(), s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }], [],
-    [L("DATA:"), Vv(fD(s.t))], [L("TANQUE:"), Vv(BYID[it.id] ? BYID[it.id].label : it.id)], [L("ESPÉCIE:"), Vv(s.org || "")], [L("LOTE:"), Vv(s.lote || "")], [L("IDADE:"), Vv(s.age || "")],
+    [L("DATA:"), { v: serialD(s.t), s: 17 }], [L("TANQUE:"), Vv(BYID[it.id] ? BYID[it.id].label : it.id)], [L("ESPÉCIE:"), Vv(s.org || "")], [L("LOTE:"), Vv(s.lote || "")], [L("IDADE:"), Vv(s.age || "")],
     [L("Nº DE INDIVÍDUOS NO TANQUE:"), Vv(s.nTotal != null ? s.nTotal : "")], ...(anList(s).length ? anList(s).map(x => [L("ANESTESIA" + (x.l ? " — " + x.l.toUpperCase() : "") + ":"), Vv([x.p, x.d != null ? x.d + " mL" : ""].filter(Boolean).join(" · "))]) : [[L("ANESTESIA:"), Vv("")]]), [L("TARAS DESCONTADAS:"), Vv(taraText(s))], [L("TEMPERATURA DA ÁGUA (°C):"), Vv(s.temp != null ? s.temp : "")], []];
   /* tabela com fórmulas: peso líquido = balança − tara; fator K; resumo e grupos por origem calculados no Excel */
   const XL = (i) => { let q = ""; i++; while (i > 0) { const m = (i - 1) % 26; q = String.fromCharCode(65 + m) + q; i = Math.floor((i - 1) / 26); } return q; };
@@ -426,8 +427,15 @@ function sampleSheet(it, uniq) {
   RS.forEach(q => { const R = rows.length + 1; if (q[3] === "mean") meanRow = R; rows.push([L(q[0]), q[1] ? Fm(q[1], q[2]) : { v: q[2] == null ? "" : q[2], s: 11 }]); });
   if (c.bio != null) rows.push([L("Biomassa (kg)"), meanRow ? Fm(`IF(AND(N(B${meanRow})>0,N(B8)>0),ROUND(B${meanRow}*B8/1000,2),"")`, r1(c.bio, 2)) : { v: r1(c.bio, 2), s: 11 }]);
   if (s.dead != null) rows.push([L("Mortos"), { v: s.dead, s: 11 }]);
-  if (c.gDay != null) rows.push([L("Crescimento (g/dia)"), { v: r1(c.gDay, 2), s: 11 }]);
-  if (c.sgr != null) rows.push([L("TCE (%/dia)"), { v: r1(c.sgr, 2), s: 11 }]);
+  /* crescimento e TCE em relação à amostragem anterior do mesmo tanque e espécie */
+  if (c.gDay != null && it.prev && meanRow) { const pc = sampleCalc(it.prev, null), rD = rows.length + 1;
+    rows.push([L("Data da amostragem anterior"), { v: serialD(it.prev.t), s: 17 }]);
+    rows.push([L("Peso médio anterior (g)"), { v: r1(pc.mean, 1), s: 11 }]);
+    rows.push([L("Dias entre amostragens"), Fm(`B3-B${rD}`, Math.round((serialD(s.t) - serialD(it.prev.t))))]);
+    rows.push([L("Crescimento (g/dia)"), Fm(`IF(AND(N(B${meanRow})>0,N(B${rD + 1})>0,N(B${rD + 2})>0),ROUND((B${meanRow}-B${rD + 1})/B${rD + 2},2),"")`, r1(c.gDay, 2))]);
+    rows.push([L("TCE (%/dia)"), Fm(`IF(AND(N(B${meanRow})>0,N(B${rD + 1})>0,N(B${rD + 2})>0),ROUND((LN(B${meanRow})-LN(B${rD + 1}))/B${rD + 2}*100,2),"")`, r1(c.sgr, 2))]); }
+  else { if (c.gDay != null) rows.push([L("Crescimento (g/dia)"), { v: r1(c.gDay, 2), s: 11 }]);
+    if (c.sgr != null) rows.push([L("TCE (%/dia)"), { v: r1(c.sgr, 2), s: 11 }]); }
   if (hasOrig) { rows.push([]); rows.push(["ORIGEM", "Nºs", "PEIXES", "PESO MÉDIO (g)", "FURCA (cm)", "TOTAL (cm)"].map(h => ({ v: h, s: 6 })));
     byOrigin(s).forEach(g => { const R = rows.length + 1, k = `$A${R}`, O = rg(cO).replace(/([A-Z]+)(\d+):([A-Z]+)(\d+)/, "$$$1$$$2:$$$3$$$4"), ab = (c) => rg(c).replace(/([A-Z]+)(\d+):([A-Z]+)(\d+)/, "$$$1$$$2:$$$3$$$4");
       rows.push([{ v: g.orig || "—", s: 11 }, { v: g.range, s: 11 }, g.orig ? Fm(`COUNTIF(${O},${k})`, g.n) : { v: g.n, s: 11 },
