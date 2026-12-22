@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="modulepreload" href="app.js?v=20261222150848">
+<link rel="modulepreload" href="app.js?v=20261222155119">
 <link rel="modulepreload" href="firebase.js">
 <link rel="modulepreload" href="qr.js">
 <link rel="modulepreload" href="xlsx.js">
@@ -684,7 +684,7 @@ nav.sections button:not(.nav-main){font-size:14px}
 .cnt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;min-height:22px}
 .smp-meta,.smp-meta3{margin-top:10px}.smp-meta3{grid-template-columns:1.3fr 1fr 1fr!important}
 .smp-orgs input{background:var(--bg);color:var(--text);-webkit-text-fill-color:var(--text);border:1px solid var(--line)}
-.indt.has-og th:nth-child(2),.indt.has-og td.og{width:56px}.indt td.og input{font-weight:700;font-size:12.5px;text-transform:uppercase}.ogtag{font-style:normal;font-size:10.5px;font-weight:700;background:rgba(17,163,173,.16);color:#11a3ad;border-radius:5px;padding:1px 5px;margin-right:5px}.one-og{margin:0 0 8px}.byog{width:100%;font-size:13px}.byog td,.byog th{padding:5px 6px;text-align:left}.ss-sel{width:100%;padding:9px;border-radius:10px;background:var(--bg);color:var(--text);border:1px solid var(--line);font:600 15px var(--font)}
+.indt td.og input{font-weight:700;font-size:12.5px;text-transform:uppercase}.ogtag{font-style:normal;font-size:10.5px;font-weight:700;background:rgba(17,163,173,.16);color:#11a3ad;border-radius:5px;padding:1px 5px;margin-right:5px}.one-og{margin:0 0 8px}.byog{width:100%;font-size:13px}.byog td,.byog th{padding:5px 6px;text-align:left}.ss-sel{width:100%;padding:9px;border-radius:10px;background:var(--bg);color:var(--text);border:1px solid var(--line);font:600 15px var(--font)}
 .smp-tara{margin-top:10px;grid-template-columns:1fr 1.4fr!important;align-items:end}
 .indt td.net{text-align:center;font-weight:700;color:#11a3ad;background:rgba(17,163,173,.08);font-size:13.5px}.indt th.net{color:#11a3ad}.indt.has-net td:last-child input{font-size:12px}.o-net{font-style:normal;font-size:11.5px;color:#11a3ad;font-weight:700;text-transform:none;letter-spacing:0;min-height:14px}
 .ss-dest{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}.ss-dr{display:grid;grid-template-columns:auto auto 14px 1fr;gap:8px;align-items:center;margin-top:6px}.ss-dr small{color:var(--muted);font-size:12px}.ss-dr select{padding:6px 8px}.mv-or{display:flex;flex-direction:column;gap:6px;margin-top:6px}
@@ -692,8 +692,13 @@ nav.sections button:not(.nav-main){font-size:14px}
 .indt td.ta select{width:100%;border:0;background:transparent;color:var(--text);font:600 12px var(--font);padding:8px 2px;min-height:0;border-radius:0}.indt.has-net th:nth-child(3),.indt.has-net td.ta{width:62px}
 .o-ta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:0 0 8px}.o-ta>span{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}.o-ta .tkc small{font-weight:500;opacity:.75}
 .ind-wrap{overflow:auto!important;-webkit-overflow-scrolling:touch}
-.indt.has-net{min-width:560px;table-layout:fixed}.indt.has-net th:nth-child(1){width:30px}.indt.has-net th:nth-child(2){width:58px}.indt.has-net th:nth-child(3){width:78px}.indt.has-net th:nth-child(4){width:66px}.indt.has-net th:nth-child(5){width:64px}.indt.has-net th:nth-child(6),.indt.has-net th:nth-child(7){width:56px}.indt.has-net th:nth-child(8){width:auto}
-.indt.has-net td:first-child,.indt.has-net th:first-child{position:sticky;left:0;z-index:2;background:var(--surface2)}
+.indt.has-og{min-width:470px}.indt.has-net{min-width:600px}
+.indt th.c-og,.indt th.c-dst{width:58px}.indt th.c-ta{width:78px}.indt th.c-w{width:66px}.indt th.c-net{width:64px}.indt th.c-fl,.indt th.c-tl{width:56px}.indt th.c-obs{width:auto}
+.indt td:first-child,.indt th:first-child{position:sticky;left:0;z-index:2;background:var(--surface2)}
+.indt td.dst input{color:#e0892b;-webkit-text-fill-color:#e0892b}.indt td.dst input::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:.55;font-weight:500}
+.dsttag{font-style:normal;font-size:10.5px;font-weight:700;background:rgba(224,137,43,.16);color:#e0892b;border-radius:5px;padding:1px 5px;margin-right:5px}
+.one-ogd{display:grid;grid-template-columns:1fr 1fr;gap:8px}.one-ogd .one-obs{margin:0;min-width:0;width:auto}.one-ogd input{width:100%;min-width:0;box-sizing:border-box}
+.smp-split{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:rgba(224,137,43,.12);font-size:13px}
 .ind-mode{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);margin:6px 0 8px}
 .ind-mode button{flex:1;border:0;background:transparent;color:var(--muted);font:700 13px var(--font);padding:8px;border-radius:9px;cursor:pointer}
 .ind-mode button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)}
@@ -813,6 +818,6 @@ input:disabled,select:disabled,textarea:disabled{opacity:.75}
 <body>
 <div id="root"><div class="auth"><div class="auth-card"><p class="auth-p">A carregar…</p></div></div></div>
 <noscript>Esta app precisa de JavaScript.</noscript>
-<script type="module" src="app.js?v=20261222150848"></script>
+<script type="module" src="app.js?v=20261222155119"></script>
 </body>
 </html>

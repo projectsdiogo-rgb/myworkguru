@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261222150848";
+var APP_VERSION="20261222155119";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1367,7 +1367,7 @@ function openSample(id,sid){
   if(pv0){["nTotal","lote","anP","anD","tara","taras","an"].forEach(function(k){if(pv0[k]!=null&&S[k]==null)S[k]=JSON.parse(JSON.stringify(pv0[k]))})}
   /* taras: lista com nome e peso; amostragens antigas (tara única) passam a uma tara "Tara" */
   var TARAS=(S.taras||[]).map(function(t){return {n:t.n,g:t.g}});if(!TARAS.length&&+S.tara>0)TARAS=[{n:"Tara",g:+S.tara}];
-  var IND=indOf(S).map(function(x){var ta=x.ta!=null?x.ta:(x.tg==null&&+S.tara>0?"Tara":"");return {w:x.w,fl:x.fl,tl:x.tl,obs:x.obs||"",orig:x.orig||"",no:x.no,ta:ta}});
+  var IND=indOf(S).map(function(x){var ta=x.ta!=null?x.ta:(x.tg==null&&+S.tara>0?"Tara":"");return {w:x.w,fl:x.fl,tl:x.tl,obs:x.obs||"",orig:x.orig||"",dest:x.dest||"",no:x.no,ta:ta}});
   var AN=[{l:"Tanque",p:"",d:null},{l:"Tina",p:"",d:null}];(S.an&&S.an.length?S.an:(S.anP||S.anD!=null?[{l:"Tanque",p:S.anP||"",d:S.anD}]:[])).forEach(function(a){var k=/tina/i.test(a.l||"")?1:0;AN[k]={l:AN[k].l,p:a.p||"",d:a.d}});
   var TKOPTS='<datalist id="tk-dl">'+TANKS.slice().sort(byGroup).map(function(t){return '<option value="'+t.id+'">'}).join("")+'</datalist>';
   function v(x){return x==null?"":String(x).replace(".",",")}
@@ -1411,17 +1411,17 @@ function openSample(id,sid){
     function bindQuick(getEl){$("ind-area").querySelectorAll(".ind-quick [data-q]").forEach(function(b){b.addEventListener("pointerdown",function(e){e.preventDefault()});b.onclick=function(){var el=getEl();if(el){applyQuick(el,b.dataset.q);el.focus()}}})}
     /* ---- modo TABELA ---- */
     function rowHTML(i){var x=IND[i]||{};function c(k,mode){return '<td><input data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+'autocomplete="off" enterkeyhint="next" value="'+esc(k==="obs"?(x.obs||""):v(x[k]))+'"'+(readOnly?' disabled':'')+'></td>'}
-      var nn=i+1;return '<tr><td class="n">'+(readOnly?nn:'<button type="button" class="rdel" data-del="'+i+'" title="Tocar para apagar a linha">'+nn+'</button>')+'</td><td class="og"><input data-r="'+i+'" data-c="orig" list="tk-dl" autocapitalize="characters" autocomplete="off" enterkeyhint="next" value="'+esc(x.orig||"")+'"'+(readOnly?' disabled':'')+'></td>'+(taraNow()?'<td class="ta"><select data-r="'+i+'" data-c="ta"'+(readOnly?' disabled':'')+'>'+taraOpts(x.ta)+'</select></td>':'')+c("w","decimal")+(taraNow()?'<td class="net" data-net="'+i+'">'+netTxt(x.w,x)+'</td>':'')+c("fl","decimal")+c("tl","decimal")+c("obs","")+'</tr>'}
+      var nn=i+1;return '<tr><td class="n">'+(readOnly?nn:'<button type="button" class="rdel" data-del="'+i+'" title="Tocar para apagar a linha">'+nn+'</button>')+'</td><td class="og"><input data-r="'+i+'" data-c="orig" list="tk-dl" autocapitalize="characters" autocomplete="off" enterkeyhint="next" value="'+esc(x.orig||"")+'"'+(readOnly?' disabled':'')+'></td><td class="og dst"><input data-r="'+i+'" data-c="dest" list="tk-dl" autocapitalize="characters" autocomplete="off" enterkeyhint="next" placeholder="'+esc(id)+'" value="'+esc(x.dest||"")+'"'+(readOnly?' disabled':'')+'></td>'+(taraNow()?'<td class="ta"><select data-r="'+i+'" data-c="ta"'+(readOnly?' disabled':'')+'>'+taraOpts(x.ta)+'</select></td>':'')+c("w","decimal")+(taraNow()?'<td class="net" data-net="'+i+'">'+netTxt(x.w,x)+'</td>':'')+c("fl","decimal")+c("tl","decimal")+c("obs","")+'</tr>'}
     function addRows(k){for(var i=0;i<k;i++){IND.push({obs:""});tb.insertAdjacentHTML("beforeend",rowHTML(IND.length-1))}}
     function ensureTail(){var last=IND[IND.length-1];if(!IND.length||filled(last))addRows(1)}
     function renderTable(){
-      $("ind-area").innerHTML='<div class="ind-wrap"><table class="indt has-og'+(taraNow()?' has-net':'')+'"><thead><tr><th>Nº</th><th>Origem<small>tanque</small></th>'+(taraNow()?'<th>Tara</th><th>Bruto<small>g</small></th><th class="net">Líquido<small>g</small></th>':'<th>Peso<small>g</small></th>')+'<th>Furca<small>cm</small></th><th>Total<small>cm</small></th><th>Obs./deform.</th></tr></thead><tbody id="ind-b"></tbody></table></div>'+TKOPTS+
+      $("ind-area").innerHTML='<div class="ind-wrap"><table class="indt has-og'+(taraNow()?' has-net':'')+'"><thead><tr><th>Nº</th><th class="c-og">Origem<small>veio de</small></th><th class="c-dst">Destino<small>vai para</small></th>'+(taraNow()?'<th class="c-ta">Tara</th><th class="c-w">Bruto<small>g</small></th><th class="net c-net">Líquido<small>g</small></th>':'<th class="c-w">Peso<small>g</small></th>')+'<th class="c-fl">Furca<small>cm</small></th><th class="c-tl">Total<small>cm</small></th><th class="c-obs">Obs./deform.</th></tr></thead><tbody id="ind-b"></tbody></table></div>'+TKOPTS+
         (readOnly?'':'<div class="ind-add"><button type="button" class="btn ghost sm" data-add="1">+ 1 peixe</button><button type="button" class="btn ghost sm" data-add="10">+ 10 linhas</button><button type="button" class="btn ghost sm" id="rm-last">− 1 linha</button><button type="button" class="btn ghost sm" id="rm-empty">Tirar vazias</button></div><p class="hint" style="margin:4px 0 0">Enter passa à célula seguinte · toque no nº da linha para a apagar</p>')+quickHTML();
       tb=$("ind-b");tb.innerHTML=IND.map(function(_,i){return rowHTML(i)}).join("");if(!readOnly&&!renderTable.keep){ensureTail();while(IND.length<5)addRows(1)}renderTable.keep=false;
-      var onIn=function(e){var t=e.target;if(!t.dataset.c)return;var r=+t.dataset.r;IND[r]=IND[r]||{obs:""};if(t.dataset.c==="obs")IND[r].obs=t.value;else if(t.dataset.c==="ta")IND[r].ta=t.value;else if(t.dataset.c==="orig")IND[r].orig=t.value.toUpperCase().replace(/\s+/g,"");else IND[r][t.dataset.c]=pnum(t.value);
+      var onIn=function(e){var t=e.target;if(!t.dataset.c)return;var r=+t.dataset.r;IND[r]=IND[r]||{obs:""};if(t.dataset.c==="obs")IND[r].obs=t.value;else if(t.dataset.c==="ta")IND[r].ta=t.value;else if(t.dataset.c==="orig"||t.dataset.c==="dest")IND[r][t.dataset.c]=t.value.toUpperCase().replace(/\s+/g,"");else IND[r][t.dataset.c]=pnum(t.value);
         if(t.dataset.c==="w"&&IND[r].ta==null&&taraNow()){var pv=r>0&&IND[r-1]?IND[r-1].ta:(TARAS[0]?TARAS[0].n:"");IND[r].ta=pv||"";var ts=tb.querySelector('select[data-r="'+r+'"]');if(ts)ts.value=IND[r].ta}
         /* a origem passa para a linha seguinte (os peixes do mesmo tanque vêm seguidos) */
-        if(t.dataset.c!=="orig"&&!IND[r].orig&&r>0&&IND[r-1]&&IND[r-1].orig){IND[r].orig=IND[r-1].orig;var oi=tb.querySelector('[data-r="'+r+'"][data-c="orig"]');if(oi)oi.value=IND[r].orig}
+        ["orig","dest"].forEach(function(k){if(t.dataset.c!==k&&!IND[r][k]&&r>0&&IND[r-1]&&IND[r-1][k]){IND[r][k]=IND[r-1][k];var oi=tb.querySelector('[data-r="'+r+'"][data-c="'+k+'"]');if(oi)oi.value=IND[r][k]}});
         if(t.dataset.c==="w"||t.dataset.c==="ta"){var nc=tb.querySelector('[data-net="'+r+'"]');if(nc)nc.textContent=netTxt(IND[r].w,IND[r])}
         if(r===IND.length-1)ensureTail();show()};tb.addEventListener("input",onIn);tb.addEventListener("change",function(e){if(e.target.tagName==="SELECT")onIn(e)});
       tb.addEventListener("focusin",function(e){var c=e.target.dataset.c;if(c)lastObs=c==="obs"?e.target:tb.querySelector('[data-r="'+e.target.dataset.r+'"][data-c="obs"]')});
@@ -1442,18 +1442,19 @@ function openSample(id,sid){
       while(IND.length&&!filled(IND[IND.length-1])&&IND.length-1>cur)IND.pop();
       if(cur>IND.length)cur=IND.length;var x=IND[cur]||{obs:""},isLast=cur>=nFilled();
       $("ind-area").innerHTML='<div class="one-card"><div class="one-h"><button type="button" class="one-nav" id="o-prev"'+(cur?'':' disabled')+' aria-label="Anterior">‹</button><b>Peixe '+(cur+1)+'</b><span>'+(isLast?'novo':'a editar')+'</span><button type="button" class="one-nav" id="o-next"'+(cur<IND.length-1||filled(IND[cur])?'':' disabled')+' aria-label="Seguinte">›</button></div>'+
-        '<label class="one-obs one-og"><span>Origem <small>(tanque de onde veio)</small></span><input id="o-og" list="tk-dl" autocapitalize="characters" autocomplete="off" enterkeyhint="next" placeholder="Ex.: PP1" value="'+esc(x.orig||(cur>0&&IND[cur-1]?IND[cur-1].orig||"":""))+'"></label>'+TKOPTS+
+        '<div class="one-ogd"><label class="one-obs one-og"><span>Origem <small>veio de</small></span><input id="o-og" list="tk-dl" autocapitalize="characters" autocomplete="off" enterkeyhint="next" placeholder="Ex.: PP1" value="'+esc(x.orig||(cur>0&&IND[cur-1]?IND[cur-1].orig||"":""))+'"></label>'+
+        '<label class="one-obs one-og"><span>Destino <small>vai para</small></span><input id="o-dst" list="tk-dl" autocapitalize="characters" autocomplete="off" enterkeyhint="next" placeholder="'+esc(id)+'" value="'+esc(x.dest||(cur>0&&IND[cur-1]?IND[cur-1].dest||"":""))+'"></label></div>'+TKOPTS+
         (function(){if(!taraNow())return "";if(x.ta==null)x.ta=cur>0&&IND[cur-1]&&IND[cur-1].ta!=null?IND[cur-1].ta:(TARAS[0]?TARAS[0].n:"");return '<div class="o-ta"><span>Tara</span>'+[""].concat(TARAS.filter(function(t){return t.n}).map(function(t){return t.n})).map(function(n){var t=TARAS.filter(function(z){return z.n===n})[0];return '<button type="button" class="tkc'+((x.ta||"")===n?' on':'')+'" data-ota="'+esc(n)+'">'+(n?esc(n)+' <small>'+nf1(t.g)+' g</small>':'Sem tara')+'</button>'}).join("")+'</div>'})()+
         '<div class="one-grid"><label><span>Peso <small>'+(taraNow()?'balança':'g')+'</small></span><input id="o-w" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="'+v(x.w)+'"><em class="o-net" id="o-net">'+(tg(x)&&netTxt(x.w,x)?'= '+netTxt(x.w,x)+' g sem tara':'')+'</em></label>'+
         '<label><span>Furca <small>cm</small></span><input id="o-fl" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="'+v(x.fl)+'"></label>'+
         '<label><span>Total <small>cm</small></span><input id="o-tl" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="'+v(x.tl)+'"></label></div>'+
         '<label class="one-obs"><span>Obs. / deformações</span><input id="o-obs" enterkeyhint="done" autocomplete="off" value="'+esc(x.obs||"")+'" placeholder="Ex.: F, M?, escoliose…"></label>'+quickHTML()+
         '<div class="one-act">'+(filled(IND[cur])&&!isLast?'<button type="button" class="btn ghost" id="o-del">Apagar</button>':'')+'<button type="button" class="btn smp" id="o-ok">'+(isLast?'Guardar e seguinte ›':'Guardar ›')+'</button></div></div>'+
-        (nFilled()?'<div class="one-list">'+IND.map(function(y,i){if(!filled(y))return "";return '<button type="button" class="one-li'+(i===cur?' on':'')+'" data-oi="'+i+'"><b>'+(i+1)+'</b><span>'+(y.orig?'<i class="ogtag">'+esc(y.orig)+'</i>':'')+(y.w?nf1(Math.max(0,y.w-tg(y)),1)+' g':'—')+'</span><span>'+(y.fl?nf1(y.fl)+'':'—')+' / '+(y.tl?nf1(y.tl):'—')+' cm</span><em>'+esc(y.obs||"")+'</em></button>'}).join("")+'</div>':'');
+        (nFilled()?'<div class="one-list">'+IND.map(function(y,i){if(!filled(y))return "";return '<button type="button" class="one-li'+(i===cur?' on':'')+'" data-oi="'+i+'"><b>'+(i+1)+'</b><span>'+(y.orig?'<i class="ogtag">'+esc(y.orig)+'</i>':'')+(y.dest&&y.dest!==id?'<i class="dsttag">→ '+esc(y.dest)+'</i>':'')+(y.w?nf1(Math.max(0,y.w-tg(y)),1)+' g':'—')+'</span><span>'+(y.fl?nf1(y.fl)+'':'—')+' / '+(y.tl?nf1(y.tl):'—')+' cm</span><em>'+esc(y.obs||"")+'</em></button>'}).join("")+'</div>':'');
       var F=["o-w","o-fl","o-tl","o-obs"];
-      function grab(){var y=IND[cur]||(IND[cur]={obs:""});y.orig=$("o-og").value.toUpperCase().replace(/\s+/g,"");y.w=pnum($("o-w").value);if($("o-net"))$("o-net").textContent=tg(y)&&netTxt(y.w,y)?"= "+netTxt(y.w,y)+" g sem tara":"";y.fl=pnum($("o-fl").value);y.tl=pnum($("o-tl").value);y.obs=$("o-obs").value}
+      function grab(){var y=IND[cur]||(IND[cur]={obs:""});y.orig=$("o-og").value.toUpperCase().replace(/\s+/g,"");y.dest=$("o-dst").value.toUpperCase().replace(/\s+/g,"");y.w=pnum($("o-w").value);if($("o-net"))$("o-net").textContent=tg(y)&&netTxt(y.w,y)?"= "+netTxt(y.w,y)+" g sem tara":"";y.fl=pnum($("o-fl").value);y.tl=pnum($("o-tl").value);y.obs=$("o-obs").value}
       F.forEach(function(f,i){$(f).addEventListener("input",function(){grab();show()});$(f).addEventListener("keydown",function(e){if(e.key!=="Enter")return;e.preventDefault();if(i<3){$(F[i+1]).focus();$(F[i+1]).select()}else ok()})});
-      $("o-og").addEventListener("input",function(){grab();show()});
+      $("o-og").addEventListener("input",function(){grab();show()});$("o-dst").addEventListener("input",function(){grab();show()});
       $("ind-area").querySelectorAll("[data-ota]").forEach(function(b){b.onclick=function(){var y=IND[cur]||(IND[cur]={obs:""});y.ta=b.dataset.ota;$("ind-area").querySelectorAll("[data-ota]").forEach(function(z){z.classList.toggle("on",z===b)});grab();show();$("o-w").focus()}});$("o-og").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("o-w").focus()}});
       function ok(){grab();if(!filled(IND[cur])){$("o-w").focus();return}IND=IND.filter(filled);cur=IND.length;IND.push({obs:""});renderOne();show();var w=$("o-w");if(w){w.focus()}}
       $("o-ok").onclick=ok;
@@ -1474,7 +1475,7 @@ function openSample(id,sid){
     function num(x){var el=$(x);if(!el)return null;var s=String(el.value).replace(",",".").trim();if(s==="")return null;var n=parseFloat(s);return isFinite(n)?n:null}
     function read(){var d=$("s-date").value;if(d){var keep=new Date(S.t),nd=new Date(d+"T00:00:00");nd.setHours(keep.getHours(),keep.getMinutes());S.t=nd.getTime()}
       var typed=$("s-org").value.trim(),on=m.querySelector(".smp-orgs .tkc.on");S.org=typed||(on?on.dataset.org:"");
-      var I=IND.filter(function(x){return x&&(x.w>0||x.fl>0||x.tl>0||(x.obs||"").trim())}).map(function(x){var o={};if(x.w>0)o.w=x.w;if(x.fl>0)o.fl=x.fl;if(x.tl>0)o.tl=x.tl;if((x.obs||"").trim())o.obs=x.obs.trim();var og=normTank(x.orig)||String(x.orig||"").trim();if(og)o.orig=og;var g=tg(x);if(x.ta&&g){o.ta=x.ta;o.tg=g}else if(TARAS.length)o.tg=0;return o});
+      var I=IND.filter(function(x){return x&&(x.w>0||x.fl>0||x.tl>0||(x.obs||"").trim())}).map(function(x){var o={};if(x.w>0)o.w=x.w;if(x.fl>0)o.fl=x.fl;if(x.tl>0)o.tl=x.tl;if((x.obs||"").trim())o.obs=x.obs.trim();var og=normTank(x.orig)||String(x.orig||"").trim();if(og)o.orig=og;var dd=normTank(x.dest)||String(x.dest||"").trim();if(dd&&dd!==id)o.dest=dd;var g=tg(x);if(x.ta&&g){o.ta=x.ta;o.tg=g}else if(TARAS.length)o.tg=0;return o});
       S.ind=I;S.w=I.map(function(x){return x.w}).filter(function(x){return x>0});
       S.batchG=num("s-bg");S.batchN=num("s-bn");S.nTotal=num("s-nt");S.dead=num("s-dead");S.obs=$("s-obs").value.trim();
       S.lote=$("s-lote").value.trim()||null;S.age=$("s-age").value.trim()||null;S.temp=num("s-temp");
@@ -1499,10 +1500,27 @@ function openSample(id,sid){
     m.querySelector(".smpform").addEventListener("input",show);m.querySelector(".smpform").addEventListener("change",show);setMode(MODE);
     if($("s-save"))$("s-save").onclick=function(){read();if(!S.org){toast(isImta?"Escolha o organismo":"Indique a espécie");return}
       var c0=sampleCalc(S,null);if(c0.mean==null&&!c0.nInd&&!S.obs&&S.dead==null){toast("Introduza pelo menos um indivíduo");var f0=$("ind-area").querySelector("input");if(f0)f0.focus();return}
+      var bad=(S.ind||[]).filter(function(x){return x.dest&&!BYID[x.dest]}).map(function(x){return x.dest});if(bad.length){toast("Destino desconhecido: "+bad.filter(function(v,i,a){return a.indexOf(v)===i}).join(", "));return}
+      var go=(S.ind||[]).filter(function(x){return x.dest}),stay=(S.ind||[]).filter(function(x){return !x.dest});
+      if(go.length){if(!stay.length&&!S.batchG&&!confirm("Todos os peixes têm destino noutro tanque. A amostragem do "+BYID[id].label+" fica vazia e não é guardada. Continuar?"))return;
+        var gd={};go.forEach(function(x){(gd[x.dest]=gd[x.dest]||[]).push(x)});
+        Object.keys(gd).forEach(function(to){sendFish(to,gd[to])});
+        S.ind=stay;S.w=stay.map(function(x){return x.w}).filter(function(x){return x>0});
+        if(!stay.length&&!S.batchG){var t0=tankData(id);t0.samples=(t0.samples||[]).filter(function(x){return x.id!==S.id});sampleToFicha(id,S,null);persist(go.length+" peixes registados em "+Object.keys(gd).join(", "));openSamples(id);renderPanel();return}}
       S.by=me?me.name:"";S.upd=Date.now();var t2=tankData(id),A=(t2.samples||[]).filter(function(x){return x.id!==S.id});A.push(clean(S));A.sort(function(a,b){return a.t-b.t});t2.samples=A.slice(-200);t2.updatedAt=Date.now();
       var n=sampleNo(id,S),c=sampleCalc(S,prevSample(id,S));if(isNew)logTo(t2,sampleName(n)+" de "+S.org+" ("+fdShort(S.t)+")"+(c.mean!=null?": peso médio "+nf1(c.mean)+" g":"")+(c.n?", n="+c.n:""));
       sampleToFicha(id,S,c);
-      persist(BYID[id].label+": "+sampleName(n).toLowerCase()+" de "+S.org+" guardada");openSamples(id);renderPanel()};
+      persist(BYID[id].label+": "+sampleName(n).toLowerCase()+" de "+S.org+" guardada"+(go.length?" · "+go.length+" peixes registados em "+Object.keys(gd).join(", "):""));openSamples(id);renderPanel()};
+    /* peixes com destino noutro tanque: ficam numa amostragem desse tanque (mesmo dia); volta a usar a mesma se já existir */
+    function sendFish(to,mv){var t3=tankData(to),N=(t3.samples||[]).filter(function(x){return x.from===S.id})[0];
+      if(N){N.ind=(N.ind||[]).concat(mv);N.taras=S.taras;N.an=S.an;N.anP=S.anP;N.anD=S.anD;N.temp=S.temp;N.upd=Date.now()}
+      else{N={id:newId("s"),from:S.id,fromTank:id,t:S.t,org:tankSpecies(to)||S.org,anP:S.anP,anD:S.anD,an:S.an,temp:S.temp,tara:S.tara,taras:S.taras,lote:S.lote,age:S.age,by:me?me.name:"",upd:Date.now(),ind:mv};var pv=prevSample(to,N);N.nTotal=pv&&pv.nTotal!=null?pv.nTotal:null}
+      N.w=N.ind.map(function(x){return x.w}).filter(function(x){return x>0});
+      t3.samples=(t3.samples||[]).filter(function(x){return x.id!==N.id}).concat([clean(N)]).sort(function(a,b){return a.t-b.t});t3.updatedAt=Date.now();
+      var og=mv.map(function(x){return x.orig}).filter(function(v,i,a){return v&&a.indexOf(v)===i});
+      logTo(tankData(id),mv.length+" peixes da amostragem de "+fdShort(S.t)+" com destino "+to+(og.length?" (origem "+og.join(", ")+")":""));
+      logTo(t3,sampleName(sampleNo(to,N))+" ("+fdShort(N.t)+"): "+mv.length+" peixes vindos da folha do "+BYID[id].label+(og.length?" (origem "+og.join(", ")+")":""));
+      sampleToFicha(to,N,sampleCalc(N,prevSample(to,N)))}
     if($("s-move"))$("s-move").onclick=function(){read();var bo=byOrigin(S).filter(function(g){return g.orig});
       if(!bo.length){toast("Os peixes não têm origem indicada — preencha a coluna Origem primeiro");return}
       var opts2=TANKS.slice().sort(byGroup).map(function(t){return t.id}).filter(function(x){return x!==id});

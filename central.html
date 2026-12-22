@@ -384,15 +384,15 @@ function sampleList() {
 function byOrigin(s) { const G = [], M = {}; indNet(s).forEach((x, i) => { const k = x.orig || ""; if (!M[k]) { M[k] = { orig: k, n: 0, nos: [], w: [], fl: [], tl: [] }; G.push(M[k]); } const g = M[k]; g.n++; g.nos.push(i + 1); if (x.w > 0) g.w.push(x.w); if (x.fl > 0) g.fl.push(x.fl); if (x.tl > 0) g.tl.push(x.tl); });
   const avg = (a) => a.length ? a.reduce((p, q) => p + q, 0) / a.length : null; return G.map(g => ({ orig: g.orig, n: g.n, range: g.nos[0] === g.nos[g.nos.length - 1] ? String(g.nos[0]) : g.nos[0] + "–" + g.nos[g.nos.length - 1], w: avg(g.w), fl: avg(g.fl), tl: avg(g.tl) })); }
 function sampleSheet(it, uniq) {
-  const s = it.s, c = it.c, I = indNet(s), G = indOf(s), tara = hasTara(s), hasOrig = I.some(x => x.orig), r1 = (v, d) => v == null ? "" : Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
+  const s = it.s, c = it.c, I = indNet(s), G = indOf(s), tara = hasTara(s), hasOrig = I.some(x => x.orig || x.dest), r1 = (v, d) => v == null ? "" : Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
   const L = (l) => ({ v: l, s: 9 }), Vv = (v) => ({ v: v == null ? "" : v, s: 12 });
   const rows = [[{ v: "AMOSTRAGEM — " + it.name.toUpperCase(), s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }], [],
     [L("DATA:"), Vv(fD(s.t))], [L("TANQUE:"), Vv(BYID[it.id] ? BYID[it.id].label : it.id)], [L("ESPÉCIE:"), Vv(s.org || "")], [L("LOTE:"), Vv(s.lote || "")], [L("IDADE:"), Vv(s.age || "")],
     [L("Nº DE INDIVÍDUOS NO TANQUE:"), Vv(s.nTotal != null ? s.nTotal : "")], ...(anList(s).length ? anList(s).map(x => [L("ANESTESIA" + (x.l ? " — " + x.l.toUpperCase() : "") + ":"), Vv([x.p, x.d != null ? x.d + " mL" : ""].filter(Boolean).join(" · "))]) : [[L("ANESTESIA:"), Vv("")]]), [L("TARAS DESCONTADAS:"), Vv(taraText(s))], [L("TEMPERATURA DA ÁGUA (°C):"), Vv(s.temp != null ? s.temp : "")], []];
-  const hdr = ["Nº PEIXES"].concat(hasOrig ? ["ORIGEM"] : []).concat(tara ? ["TARA", "PESO BALANÇA (g)"] : []).concat(["PESO (g)", "COMP. FURCA (cm)", "COMP. TOTAL (cm)", "FATOR K", "OBS./DEFORMAÇÕES"]);
+  const hdr = ["Nº PEIXES"].concat(hasOrig ? ["ORIGEM", "DESTINO"] : []).concat(tara ? ["TARA", "PESO BALANÇA (g)"] : []).concat(["PESO (g)", "COMP. FURCA (cm)", "COMP. TOTAL (cm)", "FATOR K", "OBS./DEFORMAÇÕES"]);
   rows.push(hdr.map(h => ({ v: h, s: 6 })));
   I.forEach((x, i) => { const Lk = x.fl > 0 ? x.fl : x.tl, K = x.w > 0 && Lk > 0 ? 100 * x.w / (Lk * Lk * Lk) : null;
-    rows.push([{ v: i + 1, s: 7 }].concat(hasOrig ? [{ v: x.orig || "", s: 11 }] : []).concat(tara ? [{ v: G[i] ? (G[i].ta ? G[i].ta + " (" + fishTara(s, G[i]) + " g)" : (fishTara(s, G[i]) ? fishTara(s, G[i]) + " g" : "—")) : "", s: 11 }, { v: G[i] && G[i].w != null ? G[i].w : "", s: 11 }] : []).concat([{ v: x.w != null ? x.w : "", s: 11 }, { v: x.fl != null ? x.fl : "", s: x.fl != null ? 8 : 11 }, { v: x.tl != null ? x.tl : "", s: x.tl != null ? 8 : 11 }, { v: K != null ? r1(K, 2) : "", s: 11 }, { v: x.obs || "", s: 12 }])); });
+    rows.push([{ v: i + 1, s: 7 }].concat(hasOrig ? [{ v: x.orig || "", s: 11 }, { v: x.dest || it.id || "", s: 11 }] : []).concat(tara ? [{ v: G[i] ? (G[i].ta ? G[i].ta + " (" + fishTara(s, G[i]) + " g)" : (fishTara(s, G[i]) ? fishTara(s, G[i]) + " g" : "—")) : "", s: 11 }, { v: G[i] && G[i].w != null ? G[i].w : "", s: 11 }] : []).concat([{ v: x.w != null ? x.w : "", s: 11 }, { v: x.fl != null ? x.fl : "", s: x.fl != null ? 8 : 11 }, { v: x.tl != null ? x.tl : "", s: x.tl != null ? 8 : 11 }, { v: K != null ? r1(K, 2) : "", s: 11 }, { v: x.obs || "", s: 12 }])); });
   rows.push([]);
   rows.push([{ v: "RESUMO", s: 6 }, { v: "", s: 6 }]);
   const R = [["Peixes amostrados", c.n || I.length], ["Peso médio (g)", r1(c.mean, 1)], ["Desvio padrão (g)", r1(c.sd, 1)], ["Peso mín. – máx. (g)", c.min != null ? r1(c.min, 0) + " – " + r1(c.max, 0) : ""],
@@ -404,7 +404,7 @@ function sampleSheet(it, uniq) {
   if (s.obs) { rows.push([]); rows.push([L("OBSERVAÇÕES:"), Vv(s.obs)]); }
   if (s.by) rows.push([{ v: "Registado por: " + s.by, s: 0 }]);
   const tk = BYID[it.id] ? BYID[it.id].label : it.id, dd = fD(s.t).slice(0, 5).replace("/", "-");
-  return { name: uniq ? (tk + " " + dd).slice(0, 31) : "Amostragem", plain: true, widths: [30].concat(hasOrig ? [10] : []).concat(tara ? [16, 16] : []).concat([12, 16, 16, 12, 30]), rows };
+  return { name: uniq ? (tk + " " + dd).slice(0, 31) : "Amostragem", plain: true, widths: [30].concat(hasOrig ? [10, 10] : []).concat(tara ? [16, 16] : []).concat([12, 16, 16, 12, 30]), rows };
 }
 function exportSample(key) { const it = sampleList().find(x => x.id + "|" + x.s.id === key); if (!it) return; const tk = BYID[it.id] ? BYID[it.id].label : it.id;
   download([sampleSheet(it, false)], "Amostragem_" + tk.replace(/\s+/g, "") + "_" + dkey(it.s.t) + ".xlsx"); }
@@ -423,9 +423,9 @@ function viewSamplesList() {
         <button class="btn" data-sx="${esc(it.id + "|" + s.id)}">${XLS} Excel</button></div>`; }).join("")}</div></div>`;
 }
 function data_individuos() {
-  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("org", "Espécie / organismo"), C("i", "Nº", { num: 0 }), C("orig", "Origem"), C("taN", "Tara"), C("wb", "Peso balança (g)", { num: 1 }), C("tara", "Tara (g)", { num: 1 }), C("w", "Peso (g)", { num: 1 }), C("fl", "Comp. furca (cm)", { num: 1 }), C("tl", "Comp. total (cm)", { num: 1 }), C("k", "Fator K", { num: 2 }), C("obs", "Obs./deformações", { wrap: 1 })];
+  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("org", "Espécie / organismo"), C("i", "Nº", { num: 0 }), C("orig", "Origem"), C("dest", "Destino"), C("taN", "Tara"), C("wb", "Peso balança (g)", { num: 1 }), C("tara", "Tara (g)", { num: 1 }), C("w", "Peso (g)", { num: 1 }), C("fl", "Comp. furca (cm)", { num: 1 }), C("tl", "Comp. total (cm)", { num: 1 }), C("k", "Fator K", { num: 2 }), C("obs", "Obs./deformações", { wrap: 1 })];
   const rows = [];
-  Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; (S.tanks[id].samples || []).forEach(s => { if (!inPeriod(s.t)) return; const G = indOf(s); indNet(s).forEach((x, i) => { const L = x.fl > 0 ? x.fl : x.tl; rows.push({ t: s.t, tank: id, org: s.org || "", i: i + 1, orig: x.orig || "", wb: fishTara(s, G[i]) ? G[i].w || null : null, tara: fishTara(s, G[i]) || null, taN: G[i].ta || "", w: x.w || null, fl: x.fl || null, tl: x.tl || null, k: x.w > 0 && L > 0 ? 100 * x.w / (L * L * L) : null, obs: x.obs || "" }); }); }); });
+  Object.keys(S.tanks).forEach(id => { if (!tankOk(id)) return; (S.tanks[id].samples || []).forEach(s => { if (!inPeriod(s.t)) return; const G = indOf(s); indNet(s).forEach((x, i) => { const L = x.fl > 0 ? x.fl : x.tl; rows.push({ t: s.t, tank: id, org: s.org || "", i: i + 1, orig: x.orig || "", dest: x.dest || id, wb: fishTara(s, G[i]) ? G[i].w || null : null, tara: fishTara(s, G[i]) || null, taN: G[i].ta || "", w: x.w || null, fl: x.fl || null, tl: x.tl || null, k: x.w > 0 && L > 0 ? 100 * x.w / (L * L * L) : null, obs: x.obs || "" }); }); }); });
   return { cols, rows };
 }
 function data_pesagens() {
