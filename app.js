@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261222155119";
+var APP_VERSION="20261222155510";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1390,12 +1390,12 @@ function openSample(id,sid){
       '<div class="field"><label class="lbl" for="s-bg">Peso total (g)</label><input id="s-bg" inputmode="decimal" value="'+v(S.batchG)+'"></div>'+
       '<div class="field"><label class="lbl" for="s-bn">Nº de indivíduos</label><input id="s-bn" inputmode="numeric" value="'+v(S.batchN)+'"></div></div></details>'+
     '<div class="smp-res">'+T("s-rmean","Peso médio",1)+T("s-rbio","Biomassa",1)+T("s-rgr","Crescimento",1)+T("s-rfl","Comp. furca")+T("s-rtl","Comp. total")+T("s-rk","Fator K")+T("s-rn","Amostrados")+T("s-rsd","Desvio · CV")+T("s-rmm","Mín · máx")+T("s-rsex","Sexo F · M · ?")+T("s-rdef","Com obs./deform.")+T("s-rmort","Mortalidade")+T("s-rsgr","TCE")+'</div>'+
-    '<div id="s-byorig"></div>'+
+    '<div id="s-byorig"></div><div id="s-bydest"></div>'+
     '<div class="field" style="margin-top:10px"><label class="lbl" for="s-obs">Observações gerais</label><textarea id="s-obs" maxlength="400" style="min-height:50px">'+esc(S.obs||"")+'</textarea></div>'+
     (readOnly?'':'<div class="row esave"><button class="btn smp" id="s-save" style="flex:1;justify-content:center">Guardar</button>'+(isNew?'':'<button class="btn ghost" id="s-del">Apagar</button>')+'</div>'+(isNew?'':'<button type="button" class="btn ghost wide" id="s-move" style="margin-top:8px;justify-content:center">↪ Passar peixes para outro tanque…</button>'))+
     '<details class="eproto"><summary>Fórmulas</summary><ul><li><b>Peso médio</b> = soma dos pesos ÷ nº (ou peso total ÷ nº)</li><li><b>Biomassa</b> = peso médio × nº no tanque</li><li><b>Fator K</b> = 100 × peso ÷ comprimento³ (comprimento à furca; se não houver, o total)</li><li><b>Sexo</b>: obs. começadas por F ou M (com "?" contam como incertos)</li><li><b>Mortalidade</b> = mortos ÷ (vivos + mortos) × 100</li><li><b>Crescimento</b> = (peso médio − anterior) ÷ dias · <b>TCE</b> = (ln peso − ln anterior) ÷ dias × 100</li></ul></details></div>';
   openSheet(isNew?"Nova amostragem · "+esc(BYID[id].label):"Amostragem · "+esc(BYID[id].label),"",body,function(m){
-    var tb=null,lastObs=null,MODE=readOnly?"tab":(function(){try{return localStorage.getItem("smp_mode")||(innerWidth<700?"one":"tab")}catch(e){return "tab"}})(),cur=0;
+    var SPLIT=false,tb=null,lastObs=null,MODE=readOnly?"tab":(function(){try{return localStorage.getItem("smp_mode")||(innerWidth<700?"one":"tab")}catch(e){return "tab"}})(),cur=0;
     function taraNow(){return TARAS.some(function(t){return t.n&&t.g>0})}
     function tg(x){if(!x||!x.ta)return 0;var t=TARAS.filter(function(z){return z.n===x.ta})[0];return t&&t.g>0?+t.g:0}
     function netTxt(w,x){var t=tg(x);return w>0?nf1(Math.max(0,w-t),1):""}
@@ -1491,6 +1491,9 @@ function openSample(id,sid){
       set("s-rsex",c.nF||c.nM||c.nU?c.nF+" · "+c.nM+" · "+c.nU:"—");set("s-rdef",c.def?String(c.def):"—");
       set("s-rmort",c.mort!=null?nf1(c.mort,1)+" %":"—");set("s-rsgr",c.sgr!=null?nf1(c.sgr,2)+" %/dia":"—");
       var th=$("s-tarah");if(th)th.innerHTML=taraNow()?"Escolha em cada peixe a tara usada (coluna <b>Tara</b>). Os resultados já estão <b>sem a tara</b>.":"Escreva os pesos como saem na balança. Se usou toalha, manga ou chalavar, acrescente a tara.";
+      var dg={},dn=0;(S.ind||[]).forEach(function(x){var k=x.dest||id;dg[k]=(dg[k]||0)+1;if(x.dest)dn++});var de=$("s-bydest");
+      if(de){var keep=$("s-split")?$("s-split").checked:SPLIT;SPLIT=keep;de.innerHTML=dn?'<div class="lbl" style="margin-top:12px">Por tanque de destino</div><div class="dst-sum">'+Object.keys(dg).map(function(k){return '<span><i class="dsttag">→ '+esc(k)+'</i>'+dg[k]+(dg[k]===1?' peixe':' peixes')+'</span>'}).join("")+'</div>'+
+        (readOnly?'':'<label class="check smp-split"><input type="checkbox" id="s-split"'+(SPLIT?' checked':'')+'> Passar também estes peixes para a amostragem do tanque de destino <small>(deixe desligado para os registar só aqui no '+esc(BYID[id].label)+')</small></label>'):""}
       var bo=byOrigin(S),el=$("s-byorig");if(el)el.innerHTML=bo.length>1||(bo.length===1&&bo[0].orig)?'<div class="lbl" style="margin-top:12px">Por tanque de origem</div><table class="htable byog"><thead><tr><th>Origem</th><th>Nºs</th><th>Peixes</th><th>Peso médio</th><th>Furca</th><th>Total</th></tr></thead><tbody>'+bo.map(function(g){return '<tr><td><b>'+esc(g.orig||"—")+'</b></td><td>'+esc(g.range)+'</td><td>'+g.n+'</td><td>'+(g.w!=null?nf1(g.w,0)+' g':'—')+'</td><td>'+(g.fl!=null?nf1(g.fl)+' cm':'—')+'</td><td>'+(g.tl!=null?nf1(g.tl)+' cm':'—')+'</td></tr>'}).join("")+'</tbody></table>':"";
     }
     if(readOnly)m.querySelectorAll(".smpform input,.smpform textarea,.smp-orgs button").forEach(function(i){i.disabled=true});
@@ -1501,7 +1504,7 @@ function openSample(id,sid){
     if($("s-save"))$("s-save").onclick=function(){read();if(!S.org){toast(isImta?"Escolha o organismo":"Indique a espécie");return}
       var c0=sampleCalc(S,null);if(c0.mean==null&&!c0.nInd&&!S.obs&&S.dead==null){toast("Introduza pelo menos um indivíduo");var f0=$("ind-area").querySelector("input");if(f0)f0.focus();return}
       var bad=(S.ind||[]).filter(function(x){return x.dest&&!BYID[x.dest]}).map(function(x){return x.dest});if(bad.length){toast("Destino desconhecido: "+bad.filter(function(v,i,a){return a.indexOf(v)===i}).join(", "));return}
-      var go=(S.ind||[]).filter(function(x){return x.dest}),stay=(S.ind||[]).filter(function(x){return !x.dest});
+      var sp=$("s-split")&&$("s-split").checked,go=sp?(S.ind||[]).filter(function(x){return x.dest}):[],stay=sp?(S.ind||[]).filter(function(x){return !x.dest}):(S.ind||[]);
       if(go.length){if(!stay.length&&!S.batchG&&!confirm("Todos os peixes têm destino noutro tanque. A amostragem do "+BYID[id].label+" fica vazia e não é guardada. Continuar?"))return;
         var gd={};go.forEach(function(x){(gd[x.dest]=gd[x.dest]||[]).push(x)});
         Object.keys(gd).forEach(function(to){sendFish(to,gd[to])});
