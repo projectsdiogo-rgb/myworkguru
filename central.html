@@ -389,22 +389,55 @@ function sampleSheet(it, uniq) {
   const rows = [[{ v: "AMOSTRAGEM — " + it.name.toUpperCase(), s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }], [],
     [L("DATA:"), Vv(fD(s.t))], [L("TANQUE:"), Vv(BYID[it.id] ? BYID[it.id].label : it.id)], [L("ESPÉCIE:"), Vv(s.org || "")], [L("LOTE:"), Vv(s.lote || "")], [L("IDADE:"), Vv(s.age || "")],
     [L("Nº DE INDIVÍDUOS NO TANQUE:"), Vv(s.nTotal != null ? s.nTotal : "")], ...(anList(s).length ? anList(s).map(x => [L("ANESTESIA" + (x.l ? " — " + x.l.toUpperCase() : "") + ":"), Vv([x.p, x.d != null ? x.d + " mL" : ""].filter(Boolean).join(" · "))]) : [[L("ANESTESIA:"), Vv("")]]), [L("TARAS DESCONTADAS:"), Vv(taraText(s))], [L("TEMPERATURA DA ÁGUA (°C):"), Vv(s.temp != null ? s.temp : "")], []];
-  const hdr = ["Nº PEIXES"].concat(hasOrig ? ["ORIGEM", "DESTINO"] : []).concat(tara ? ["TARA", "PESO BALANÇA (g)"] : []).concat(["PESO (g)", "COMP. FURCA (cm)", "COMP. TOTAL (cm)", "FATOR K", "OBS./DEFORMAÇÕES"]);
+  /* tabela com fórmulas: peso líquido = balança − tara; fator K; resumo e grupos por origem calculados no Excel */
+  const XL = (i) => { let q = ""; i++; while (i > 0) { const m = (i - 1) % 26; q = String.fromCharCode(65 + m) + q; i = Math.floor((i - 1) / 26); } return q; };
+  const Fm = (f, v, st) => ({ f, v: v == null ? "" : v, s: st == null ? 11 : st });
+  const hdr = ["Nº PEIXES"].concat(hasOrig ? ["ORIGEM", "DESTINO"] : []).concat(tara ? ["TARA", "TARA (g)", "PESO BALANÇA (g)"] : []).concat(["PESO (g)", "COMP. FURCA (cm)", "COMP. TOTAL (cm)", "FATOR K", "OBS./DEFORMAÇÕES"]);
+  const ci = {}; hdr.forEach((h, i) => ci[h] = XL(i));
+  const cO = ci["ORIGEM"], cTg = ci["TARA (g)"], cB = ci["PESO BALANÇA (g)"], cP = ci["PESO (g)"], cF = ci["COMP. FURCA (cm)"], cT = ci["COMP. TOTAL (cm)"], cK = ci["FATOR K"];
   rows.push(hdr.map(h => ({ v: h, s: 6 })));
-  I.forEach((x, i) => { const Lk = x.fl > 0 ? x.fl : x.tl, K = x.w > 0 && Lk > 0 ? 100 * x.w / (Lk * Lk * Lk) : null;
-    rows.push([{ v: i + 1, s: 7 }].concat(hasOrig ? [{ v: x.orig || "", s: 11 }, { v: x.dest || it.id || "", s: 11 }] : []).concat(tara ? [{ v: G[i] ? (G[i].ta ? G[i].ta + " (" + fishTara(s, G[i]) + " g)" : (fishTara(s, G[i]) ? fishTara(s, G[i]) + " g" : "—")) : "", s: 11 }, { v: G[i] && G[i].w != null ? G[i].w : "", s: 11 }] : []).concat([{ v: x.w != null ? x.w : "", s: 11 }, { v: x.fl != null ? x.fl : "", s: x.fl != null ? 8 : 11 }, { v: x.tl != null ? x.tl : "", s: x.tl != null ? 8 : 11 }, { v: K != null ? r1(K, 2) : "", s: 11 }, { v: x.obs || "", s: 12 }])); });
+  const r0 = rows.length + 1;
+  I.forEach((x, i) => { const R = rows.length + 1, Lk = x.fl > 0 ? x.fl : x.tl, K = x.w > 0 && Lk > 0 ? 100 * x.w / (Lk * Lk * Lk) : null, g = G[i] ? fishTara(s, G[i]) : 0;
+    const row = [{ v: i + 1, s: 7 }];
+    if (hasOrig) row.push({ v: x.orig || "", s: 11 }, { v: x.dest || it.id || "", s: 11 });
+    if (tara) row.push({ v: G[i] && G[i].ta ? G[i].ta : (g ? "Tara" : "—"), s: 11 }, { v: g || 0, s: 11 }, { v: G[i] && G[i].w != null ? G[i].w : "", s: 11 });
+    row.push(tara ? Fm(`IF(${cB}${R}="","",MAX(0,${cB}${R}-N(${cTg}${R})))`, x.w) : { v: x.w != null ? x.w : "", s: 11 });
+    row.push({ v: x.fl != null ? x.fl : "", s: x.fl != null ? 8 : 11 }, { v: x.tl != null ? x.tl : "", s: x.tl != null ? 8 : 11 });
+    row.push(Fm(`IF(AND(N(${cP}${R})>0,OR(N(${cF}${R})>0,N(${cT}${R})>0)),ROUND(100*${cP}${R}/IF(N(${cF}${R})>0,${cF}${R},${cT}${R})^3,2),"")`, K != null ? r1(K, 2) : ""));
+    row.push({ v: x.obs || "", s: 12 });
+    rows.push(row); });
+  const r1x = rows.length, rg = (c) => `${c}${r0}:${c}${Math.max(r0, r1x)}`, nI = I.length;
   rows.push([]);
   rows.push([{ v: "RESUMO", s: 6 }, { v: "", s: 6 }]);
-  const R = [["Peixes amostrados", c.n || I.length], ["Peso médio (g)", r1(c.mean, 1)], ["Desvio padrão (g)", r1(c.sd, 1)], ["Peso mín. – máx. (g)", c.min != null ? r1(c.min, 0) + " – " + r1(c.max, 0) : ""],
-    ["Comp. furca médio (cm)", r1(c.flMean, 1)], ["Comp. total médio (cm)", r1(c.tlMean, 1)], ["Fator K médio", r1(c.k, 2)], ["Sexo (F / M / ?)", c.nF || c.nM || c.nU ? c.nF + " / " + c.nM + " / " + c.nU : ""], ["Com obs./deformações", c.def || ""],
-    ["Biomassa (kg)", r1(c.bio, 2)], ["Mortos", s.dead != null ? s.dead : ""], ["Crescimento (g/dia)", r1(c.gDay, 2)], ["TCE (%/dia)", r1(c.sgr, 2)]].filter(x => x[1] !== "" && x[1] != null);
-  R.forEach(x => rows.push([L(x[0]), { v: x[1], s: 11 }]));
+  const hasW = nI && I.some(x => x.w > 0), RS = [];
+  if (hasW) {
+    RS.push(["Peixes amostrados", `COUNTIF(${rg(cP)},">0")`, c.n]);
+    RS.push(["Peso médio (g)", `IFERROR(ROUND(AVERAGEIF(${rg(cP)},">0"),1),"")`, r1(c.mean, 1), "mean"]);
+    RS.push(["Desvio padrão (g)", `IF(COUNTIF(${rg(cP)},">0")>1,ROUND(STDEV(${rg(cP)}),1),"")`, r1(c.sd, 1)]);
+    RS.push(["Peso mínimo (g)", `IFERROR(ROUND(MIN(${rg(cP)}),0),"")`, r1(c.min, 0)]);
+    RS.push(["Peso máximo (g)", `IFERROR(ROUND(MAX(${rg(cP)}),0),"")`, r1(c.max, 0)]);
+  } else if (c.mean != null) { RS.push(["Peixes amostrados", null, c.n]); RS.push(["Peso médio (g)", null, r1(c.mean, 1), "mean"]); }
+  if (nI && c.flMean != null) RS.push(["Comp. furca médio (cm)", `IFERROR(ROUND(AVERAGEIF(${rg(cF)},">0"),1),"")`, r1(c.flMean, 1)]);
+  if (nI && c.tlMean != null) RS.push(["Comp. total médio (cm)", `IFERROR(ROUND(AVERAGEIF(${rg(cT)},">0"),1),"")`, r1(c.tlMean, 1)]);
+  if (nI && c.k != null) RS.push(["Fator K médio", `IFERROR(ROUND(AVERAGE(${rg(cK)}),2),"")`, r1(c.k, 2)]);
+  if (c.nF || c.nM || c.nU) RS.push(["Sexo (F / M / ?)", null, c.nF + " / " + c.nM + " / " + c.nU]);
+  if (c.def) RS.push(["Com obs./deformações", null, c.def]);
+  let meanRow = null;
+  RS.forEach(q => { const R = rows.length + 1; if (q[3] === "mean") meanRow = R; rows.push([L(q[0]), q[1] ? Fm(q[1], q[2]) : { v: q[2] == null ? "" : q[2], s: 11 }]); });
+  if (c.bio != null) rows.push([L("Biomassa (kg)"), meanRow ? Fm(`IF(AND(N(B${meanRow})>0,N(B8)>0),ROUND(B${meanRow}*B8/1000,2),"")`, r1(c.bio, 2)) : { v: r1(c.bio, 2), s: 11 }]);
+  if (s.dead != null) rows.push([L("Mortos"), { v: s.dead, s: 11 }]);
+  if (c.gDay != null) rows.push([L("Crescimento (g/dia)"), { v: r1(c.gDay, 2), s: 11 }]);
+  if (c.sgr != null) rows.push([L("TCE (%/dia)"), { v: r1(c.sgr, 2), s: 11 }]);
   if (hasOrig) { rows.push([]); rows.push(["ORIGEM", "Nºs", "PEIXES", "PESO MÉDIO (g)", "FURCA (cm)", "TOTAL (cm)"].map(h => ({ v: h, s: 6 })));
-    byOrigin(s).forEach(g => rows.push([{ v: g.orig || "—", s: 11 }, { v: g.range, s: 11 }, { v: g.n, s: 11 }, { v: r1(g.w, 0), s: 11 }, { v: r1(g.fl, 1), s: 11 }, { v: r1(g.tl, 1), s: 11 }])); }
+    byOrigin(s).forEach(g => { const R = rows.length + 1, k = `$A${R}`, O = rg(cO).replace(/([A-Z]+)(\d+):([A-Z]+)(\d+)/, "$$$1$$$2:$$$3$$$4"), ab = (c) => rg(c).replace(/([A-Z]+)(\d+):([A-Z]+)(\d+)/, "$$$1$$$2:$$$3$$$4");
+      rows.push([{ v: g.orig || "—", s: 11 }, { v: g.range, s: 11 }, g.orig ? Fm(`COUNTIF(${O},${k})`, g.n) : { v: g.n, s: 11 },
+        g.orig ? Fm(`IFERROR(ROUND(AVERAGEIFS(${ab(cP)},${O},${k},${ab(cP)},">0"),0),"")`, r1(g.w, 0)) : { v: r1(g.w, 0), s: 11 },
+        g.orig ? Fm(`IFERROR(ROUND(AVERAGEIFS(${ab(cF)},${O},${k},${ab(cF)},">0"),1),"")`, r1(g.fl, 1)) : { v: r1(g.fl, 1), s: 11 },
+        g.orig ? Fm(`IFERROR(ROUND(AVERAGEIFS(${ab(cT)},${O},${k},${ab(cT)},">0"),1),"")`, r1(g.tl, 1)) : { v: r1(g.tl, 1), s: 11 }]); }); }
   if (s.obs) { rows.push([]); rows.push([L("OBSERVAÇÕES:"), Vv(s.obs)]); }
   if (s.by) rows.push([{ v: "Registado por: " + s.by, s: 0 }]);
   const tk = BYID[it.id] ? BYID[it.id].label : it.id, dd = fD(s.t).slice(0, 5).replace("/", "-");
-  return { name: uniq ? (tk + " " + dd).slice(0, 31) : "Amostragem", plain: true, widths: [30].concat(hasOrig ? [10, 10] : []).concat(tara ? [16, 16] : []).concat([12, 16, 16, 12, 30]), rows };
+  return { name: uniq ? (tk + " " + dd).slice(0, 31) : "Amostragem", plain: true, widths: [30].concat(hasOrig ? [10, 10] : []).concat(tara ? [12, 10, 16] : []).concat([12, 16, 16, 12, 30]), rows };
 }
 function exportSample(key) { const it = sampleList().find(x => x.id + "|" + x.s.id === key); if (!it) return; const tk = BYID[it.id] ? BYID[it.id].label : it.id;
   download([sampleSheet(it, false)], "Amostragem_" + tk.replace(/\s+/g, "") + "_" + dkey(it.s.t) + ".xlsx"); }
@@ -605,10 +638,25 @@ function reproSheet(id, month) {
   grp[pi] = { v: "Posturas", s: 13 }; for (let i = pi + 1; i <= pe; i++) grp[i] = { v: "", s: 13 }; merges.push(L(pi) + "6:" + L(pe) + "6");
   rows.push(grp);
   rows.push(cols.map(c => ({ v: c[1], s: 6 })));
-  R.rows.forEach(r => rows.push(cols.map((c, i) => { if (i === 0) return { v: r.dia, s: 7 }; const v = rv(r, c[0]); if (c[2] === "t") return { v: v || "", s: 12 }; if (v == null || v === "") return { v: "", s: 11 };
-    return typeof v === "number" ? { v: c[2] ? Math.round(v * 10) / 10 : Math.round(v), s: c[2] ? 8 : 11 } : { v, s: 11 }; })));
-  const T = reproTotals(R);
-  rows.push(cols.map((c, i) => { const v = i === 0 ? "Total" : rv(T, c[0]); if (v == null || v === "") return { v: "", s: 16 }; return typeof v === "number" ? { v: c[2] && c[2] !== "t" ? Math.round(v * 10) / 10 : Math.round(v), s: c[2] && c[2] !== "t" ? 15 : 16 } : { v, s: 16 }; }));
+  /* fórmulas: Total (g) = viáveis + inviáveis, viabilidade = viáveis ÷ total; linha Total com SOMA/MÉDIA no Excel */
+  const CI = {}; cols.forEach((c, i) => CI[c[0]] = L(i));
+  const d0 = rows.length + 1, d1 = d0 + R.rows.length - 1, rng = (k) => `${CI[k]}${d0}:${CI[k]}${d1}`;
+  const rnd = (c, v) => c[2] ? Math.round(v * 10) / 10 : Math.round(v);
+  R.rows.forEach(r => { const RR = rows.length + 1; rows.push(cols.map((c, i) => { if (i === 0) return { v: r.dia, s: 7 }; const v = rv(r, c[0]); if (c[2] === "t") return { v: v || "", s: 12 };
+    if (c[0] === "gT" && v != null) return { f: `N(${CI.gV}${RR})+N(${CI.gI}${RR})`, v: rnd(c, v), s: 8 };
+    if (c[0] === "viab" && v != null) return { f: `IF(N(${CI.gT}${RR})>0,ROUND(N(${CI.gV}${RR})/${CI.gT}${RR}*100,1),"")`, v: rnd(c, v), s: 8 };
+    if (v == null || v === "") return { v: "", s: 11 };
+    return typeof v === "number" ? { v: rnd(c, v), s: c[2] ? 8 : 11 } : { v, s: 11 }; })); });
+  const T = reproTotals(R), TR = rows.length + 1;
+  const SUMK = ["gV", "gI", "gT", "ovosV", "gInc", "esp", "lar", "mort"], AVGK = ["o2", "sat", "temp", "lupa", "epg", "ecl", "sob"];
+  rows.push(cols.map((c, i) => { const v = i === 0 ? "Total" : rv(T, c[0]), num = c[2] && c[2] !== "t", st = num ? 15 : 16, cv = typeof v === "number" ? rnd(c, v) : (v == null ? "" : v);
+    if (i === 0 || !R.rows.length) return { v: cv, s: 16 };
+    const k = c[0], d = num ? 1 : 0;
+    if (k.startsWith("food:") || SUMK.includes(k)) return { f: `IF(SUM(${rng(k)})=0,"",ROUND(SUM(${rng(k)}),${d}))`, v: cv, s: st };
+    if (AVGK.includes(k)) return { f: `IFERROR(ROUND(AVERAGE(${rng(k)}),${d}),"")`, v: cv, s: st };
+    if (k === "viab") return { f: `IF(N(${CI.gT}${TR})>0,ROUND(N(${CI.gV}${TR})/${CI.gT}${TR}*100,1),"")`, v: cv, s: st };
+    if (k === "clean") return { f: `IF(COUNTIF(${rng(k)},"✓")=0,"",COUNTIF(${rng(k)},"✓"))`, v: cv, s: 16 };
+    return { v: cv, s: st }; }));
   const widths = cols.map(c => c[0] === "dia" ? 6 : c[2] === "t" ? (c[0] === "clean" ? 8 : 28) : Math.max(9, Math.min(16, c[1].length + 2)));
   return { name: H.tank, plain: true, widths, rows, merges };
 }
