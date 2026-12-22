@@ -125,6 +125,7 @@ body.is-repro .top .grp{display:none}
 .pc-h{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}.pc-h b{font-size:15px}.pc-h span{flex:1;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc-h em{font-style:normal;font-size:11px;font-weight:700;color:#d64545}
 .pc-s{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;margin-top:4px;color:var(--muted)}.pc-s b{color:var(--text)}.pc-s i,.lg i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}.lg{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}.lg i{margin-left:8px}.lg i.dash{background:repeating-linear-gradient(90deg,#d64545 0 4px,transparent 4px 7px)}
 .dgrid{display:grid;grid-template-columns:1fr;gap:6px;padding:0 14px 12px}.dc-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 0 2px}.dc-h b{font-size:14px}
+.loadbox{display:flex;flex-direction:column;align-items:center;gap:10px;padding:70px 20px;text-align:center;color:var(--muted)}.loadbox b{color:var(--text);font-size:16px}.loadbox p{max-width:460px;margin:0}.loadbox .lerr{color:#d64545}.loadbox .spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:#11a3ad;animation:sp 0.9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -222,13 +223,15 @@ const periodLabel = () => fD(dayStart(UI.from)) + " a " + fD(dayStart(UI.to));
 /* ================= Ligação aos dados (os mesmos da app) ================= */
 function startData() {
   unsubs.forEach(u => u()); unsubs = [];
-  const L = (path, fn) => unsubs.push(FB.onSnapshot(FB.collection(FB.db, path), fn, (e) => console.warn(path, e)));
+  LOAD.t0 = Date.now(); LOAD.err = ""; clearInterval(LOAD.tm); LOAD.tm = setInterval(() => { if (S.ready.tanks) { clearInterval(LOAD.tm); return; } render(); }, 1000);
+  const L = (path, fn) => unsubs.push(FB.onSnapshot(FB.collection(FB.db, path), fn, (e) => { console.warn(path, e); LOAD.err = path + ": " + (e.code || e.message || e); render(); }));
   L("tanks", s => { s.forEach(d => { S.tanks[d.id] = d.data(); }); s.docChanges && s.docChanges().forEach(c => { if (c.type === "removed") delete S.tanks[c.doc.id]; }); S.ready.tanks = 1; render(); });
   L("fichas", s => { S.fichas = {}; s.forEach(d => { S.fichas[d.id] = d.data(); }); render(); });
   L("feeds", s => { S.feeds = s.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.name || "").localeCompare(b.name || "")); render(); });
   FB.getDoc(FB.doc(FB.db, "diario/_config")).then(s => { S.foods = s.exists() && s.data().foods ? s.data().foods : null; render(); }).catch(() => { });
   loadPeriod(true);
 }
+const LOAD = { t0: 0, err: "", tm: null };
 /* Registos diários, movimentos de ração e transferências: só o período escolhido (poupa leituras) */
 function loadPeriod(force) {
   const want = UI.sec === "repro" && UI.rMonth && UI.rMonth + "-01" < UI.from ? UI.rMonth + "-01" : UI.from;
@@ -748,7 +751,8 @@ function renderNow() {
   document.querySelectorAll("[data-pre]").forEach(b => b.classList.toggle("on", b.dataset.pre === UI.preset));
   if (document.activeElement !== $("from")) $("from").value = UI.from; if (document.activeElement !== $("to")) $("to").value = UI.to; $("from").max = $("to").max = dkey(Date.now()); $("grp").value = UI.grp; $("tank").value = UI.tank;
   [...$("tank").options].forEach(o => { o.hidden = !!(o.value && UI.grp && BYID[o.value].group !== UI.grp); });
-  if (!S.ready.tanks) { c.innerHTML = `<div class="empty">A carregar dados…</div>`; return; }
+  if (!S.ready.tanks) { const sec = Math.round((Date.now() - (LOAD.t0 || Date.now())) / 1000), slow = sec >= 10;
+    c.innerHTML = `<div class="loadbox"><div class="spin"></div><b>A carregar os dados da app…</b><span>${sec ? sec + " s" : ""}</span>${LOAD.err ? `<p class="lerr">Erro: ${esc(LOAD.err)}</p>` : ""}${slow || LOAD.err ? `<p>${navigator.onLine ? "Está a demorar mais do que o normal. Normalmente é a ligação à internet ou a app aberta noutro separador a sincronizar." : "Sem ligação à internet."}</p><button class="btn" onclick="location.reload()">Tentar de novo</button>` : ""}</div>`; return; }
   const y = window.scrollY; c.innerHTML = viewSection(UI.sec); window.scrollTo(0, y);
   const cnt = { posturas: data_desovas().rows.filter(r => r.state === "Em desova").length };
   document.querySelectorAll("[data-cnt]").forEach(e => { const v = cnt[e.dataset.cnt]; e.textContent = v ? v : ""; });
@@ -796,13 +800,17 @@ let pendingMsg = "";
 FB.onAuthStateChanged(FB.auth, async (user) => {
   unsubs.forEach(u => u()); periodUnsubs.forEach(u => u()); unsubs = []; periodUnsubs = []; loadedFrom = null;
   if (!user) { me = null; viewLogin(pendingMsg); pendingMsg = ""; return; }
+  /* começa logo com o papel guardado da última vez (não espera pela verificação), e confirma em segundo plano */
+  const rk = "mwg_role_" + user.uid, saved = lsGet(rk);
+  if (saved && saved.role && saved.role !== "pending") { me = saved; shell(); startData(); render(); }
   try {
     const [u, a] = await Promise.all([FB.getDoc(FB.doc(FB.db, "users/" + user.uid)), FB.getDoc(FB.doc(FB.db, "config/admin")).catch(() => null)]);
     const admin = !!(a && a.exists() && a.data().uid === user.uid), prof = u.exists() ? u.data() : null;
-    if (!admin && (!prof || prof.role === "pending")) { pendingMsg = "A sua conta ainda não foi aprovada pelo administrador."; FB.signOut(FB.auth); return; }
-    me = { name: (prof && prof.name) || user.displayName || (user.email || "").split("@")[0], role: admin ? "admin" : prof.role, admin };
-    shell(); startData(); render();
-  } catch (e) { viewLogin("Erro ao entrar: " + (e.code || e.message || e)); }
+    if (!admin && (!prof || prof.role === "pending")) { lsSet(rk, null); pendingMsg = "A sua conta ainda não foi aprovada pelo administrador."; FB.signOut(FB.auth); return; }
+    const m2 = { name: (prof && prof.name) || user.displayName || (user.email || "").split("@")[0], role: admin ? "admin" : prof.role, admin };
+    lsSet(rk, m2);
+    if (!saved || saved.role !== m2.role || saved.name !== m2.name) { me = m2; shell(); startData(); render(); }
+  } catch (e) { if (!saved) viewLogin("Erro ao entrar: " + (e.code || e.message || e)); }
 });
 </script>
 </body>
