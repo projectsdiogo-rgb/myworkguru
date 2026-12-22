@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261222161447";
+var APP_VERSION="20261222162026";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1510,28 +1510,7 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
       var n=sampleNo(id,S),c=sampleCalc(S,prevSample(id,S));if(isNew)logTo(t2,sampleName(n)+" de "+S.org+" ("+fdShort(S.t)+")"+(c.mean!=null?": peso médio "+nf1(c.mean)+" g":"")+(c.n?", n="+c.n:""));
       sampleToFicha(id,S,c);
       persist(BYID[id].label+": "+sampleName(n).toLowerCase()+" de "+S.org+" guardada"+(go.length?" · transferência para "+Object.keys(gd).join(", "):""));openSamples(id);renderPanel()};
-    /* transferência pelos destinos: 1 transferência por tanque de destino + cópia dos peixes como ponto de partida nesse tanque.
-       S.xfer[destino]={x:id da transferência, s:id da amostragem copiada}; ao guardar de novo atualiza em vez de duplicar */
-    function syncXfer(gd){var X=S.xfer||{},nx={},og=function(L){return L.map(function(x){return x.orig}).filter(function(v,i,a){return v&&a.indexOf(v)===i})};
-      Object.keys(X).forEach(function(to){if(gd[to])return;var r=X[to];
-        if(r.x){var T=transfers(),i=T.findIndex(function(z){return z.id===r.x});if(i>=0)T.splice(i,1)}
-        if(r.s&&BYID[to]){var t3=tankData(to),c=(t3.samples||[]).filter(function(z){return z.id===r.s})[0];t3.samples=(t3.samples||[]).filter(function(z){return z.id!==r.s});if(c)sampleToFicha(to,c,null);t3.updatedAt=Date.now()}
-        logTo(tankData(id),"Transferência da amostragem de "+fdShort(S.t)+" para "+to+" anulada")});
-      Object.keys(gd).forEach(function(to){var L=gd[to],r=X[to]||{},kgT=L.reduce(function(p,x){return p+Math.max(0,(x.w||0)-(x.tg!=null?x.tg:0))},0)/1000,isNewX=!r.x;
-        var T=transfers(),rec=r.x?T.filter(function(z){return z.id===r.x})[0]:null;
-        if(!rec){rec={id:"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),createdAt:Date.now()};T.push(rec);if(T.length>LIM.transfers)state.transfers=T.slice(-LIM.transfers)}
-        Object.assign(rec,{t:S.t,from:id,to:to,out:"",outDetail:"",species:S.org||"",qty:L.length,kg:Math.round(kgT*10)/10,notes:"Amostragem de "+fdShort(S.t),sample:S.id,by:me?me.name:""});
-        var t3=tankData(to),N=r.s?(t3.samples||[]).filter(function(z){return z.id===r.s})[0]:null;
-        if(!N){N={id:newId("s"),t:S.t,org:S.org||tankSpecies(to),lote:S.lote,age:S.age}}
-        Object.assign(N,{from:S.id,fromTank:id,anP:S.anP,anD:S.anD,an:S.an,temp:S.temp,taras:S.taras,tara:null,by:me?me.name:"",upd:Date.now(),ind:clean(L),obs:"Ponto de partida: peixes vindos do "+BYID[id].label+" (amostragem de "+fdShort(S.t)+")"});
-        N.w=N.ind.map(function(x){return Math.max(0,(x.w||0)-(x.tg||0))}).filter(function(x){return x>0});var pvN=prevSample(to,N);N.nTotal=(pvN&&pvN.nTotal!=null?pvN.nTotal:0)+L.length;N.nPrev=pvN&&pvN.nTotal!=null?pvN.nTotal:0;N.nIn=L.length;
-        t3.samples=(t3.samples||[]).filter(function(z){return z.id!==N.id}).concat([clean(N)]).sort(function(a,b){return a.t-b.t});t3.updatedAt=Date.now();
-        if(isNewX){var o=og(L),desc=L.length+" peixes"+(rec.kg?" · "+kg(rec.kg)+" kg":"");
-          logTo(tankData(id),"Transferência → "+BYID[to].label+" · "+desc+" (amostragem de "+fdShort(S.t)+")");
-          logTo(t3,"Transferência ← "+BYID[id].label+" · "+desc+" (amostragem de "+fdShort(S.t)+")");
-          if(t3.status==="empty"){logTo(t3,"Estado: Vazio → Operacional");t3.status="ok"}if(!t3.species&&S.org)t3.species=S.org}
-        sampleToFicha(to,N,sampleCalc(N,prevSample(to,N)));nx[to]={x:rec.id,s:N.id}});
-      S.xfer=Object.keys(nx).length?nx:null}
+    function syncXfer(gd){sampleXfer(id,S,gd)}
     if($("s-move"))$("s-move").onclick=function(){read();var bo=byOrigin(S).filter(function(g){return g.orig});
       if(!bo.length){toast("Os peixes não têm origem indicada — preencha a coluna Origem primeiro");return}
       var opts2=TANKS.slice().sort(byGroup).map(function(t){return t.id}).filter(function(x){return x!==id});
@@ -1561,15 +1540,50 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
 function samplePrompt(defTank){
   var T=TANKS.map(function(t){return t.id}).join(", ");
   return "És um assistente que lê folhas de AMOSTRAGEM de peixes de uma instalação de aquacultura (escritas à mão sobre uma tabela impressa).\n"+
-   "Cabeçalho possível: DATA, TANQUE, ESPÉCIE, LOTE, IDADE, Nº DE INDIVÍDUOS NO TANQUE. Pode haver notas soltas, por ex. 'anestesia 500ppm' ou 'anestesia 500 ml' (a quantidade de anestésico usada — devolve só o número, em \"dose\") e 'temp = 24,5' (temperatura da água em °C).\n"+
-   "Tabela: colunas Nº PEIXES, PESO (g), COMP. FURCA (cm), COMP. TOTAL (cm), OBS./DEFORMAÇÕES. Nas observações aparecem letras como F, M, F?, M?, n, n? (sexo) e notas (ex.: 'sangue + esperma', 'deficiência coluna', 'escoliose') — notas escritas ao lado de uma linha pertencem a essa linha.\n"+
+   "Cabeçalho possível: DATA, TANQUE, ESPÉCIE, LOTE, IDADE, Nº DE INDIVÍDUOS NO TANQUE. Pode haver notas soltas, por ex. 'anestesia 500ppm' ou 'anestesia 500 ml' (quantidade de anestésico em mL — só o número) e 'temp = 24,5' (temperatura da água em °C).\n"+
+   "ANESTESIA pode ter sido feita em dois sítios: no TANQUE e numa TINA. Ex.: 'Fenoxietanol 175 ml + 50 ml' com a nota 'Tina' → tanque 175, tina 50 (a 2.ª dose, ou a que tem 'tina' escrito, é a da tina). Devolve em \"anestesia\":{\"produto\":...,\"tanque\":175,\"tina\":50}.\n"+
+   "Tabela: colunas Nº PEIXES, CHIP (opcional; '—', '-', '/' ou vazio = sem chip), PESO (g), COMP. FURCA (cm), COMP. TOTAL (cm), OBS./DEFORMAÇÕES. Nas observações aparecem letras como F, M, F?, M?, n, n? (sexo) e notas (ex.: 'sangue + esperma', 'deficiência coluna', 'escoliose') — notas escritas ao lado de uma linha pertencem a essa linha.\n"+
    "TANQUE DA AMOSTRAGEM: é o tanque do cabeçalho ou um nome de tanque escrito à parte no topo/canto da folha (ex.: 'R7')"+(defTank?"; se não houver, usa "+defTank:"")+".\n"+
    "ORIGEM: na margem esquerda podem estar escritos outros tanques (ex.: 'PP1', 'PP2', 'PP3'), junto ao primeiro peixe de cada grupo, com grupos separados por linhas vazias ou '#'. Isso indica o TANQUE DE ORIGEM desses peixes: cada peixe fica com a origem do grupo onde está, até ao grupo seguinte.\n"+
+   "DESTINO: na margem DIREITA pode haver uma coluna escrita à mão (às vezes com o título 'Destino') com um tanque em cada linha (ex.: 'R12', 'R8', 'R11'). É o TANQUE PARA ONDE ESSE PEIXE FOI: lê-o linha a linha, alinhado com o peixe da mesma linha. Se não houver, destino = null.\n"+
+   "PESO: se os pesos estiverem escritos em kg com 3 casas (ex.: '3,900', '2,426', '1,500' em peixes com 40–60 cm), converte para GRAMAS (3900, 2426, 1500).\n"+
    "Tanques possíveis (usa exatamente estes nomes): "+T+". Normaliza 'PP 1', 'pp1' → 'PP1', etc.\n"+
-   "Regras: lê apenas o que está escrito; ignora linhas vazias; não inventes valores; vírgula decimal = ponto (48,5 → 48.5); se um número estiver ilegível ou ambíguo, devolve o melhor palpite e põe o nome do campo em \"duvida\" (\"peso\", \"furca\", \"total\", \"obs\" ou \"origem\"). Data em AAAA-MM-DD.\n"+
+   "Regras: lê apenas o que está escrito; ignora linhas vazias; não inventes valores; vírgula decimal = ponto (48,5 → 48.5); se um número estiver ilegível ou ambíguo, devolve o melhor palpite e põe o nome do campo em \"duvida\" (\"peso\", \"furca\", \"total\", \"obs\", \"origem\", \"destino\" ou \"chip\"). Data em AAAA-MM-DD.\n"+
    "Responde só com JSON neste formato:\n"+
-   "{\"data\":\"2026-10-01\",\"tanque\":\"R7\",\"especie\":null,\"lote\":null,\"idade\":null,\"n_tanque\":null,\"anestesia\":{\"produto\":\"anestesia\",\"dose\":500},\"temp\":24.5,\"individuos\":[{\"n\":1,\"origem\":\"PP1\",\"peso\":2210,\"furca\":48.5,\"total\":52.5,\"obs\":\"F\",\"duvida\":[]}]}";
+   "{\"data\":\"2026-10-01\",\"tanque\":\"R7\",\"especie\":null,\"lote\":null,\"idade\":null,\"n_tanque\":null,\"anestesia\":{\"produto\":\"Fenoxietanol\",\"tanque\":175,\"tina\":50},\"temp\":24.5,\"individuos\":[{\"n\":1,\"origem\":null,\"destino\":\"R12\",\"chip\":null,\"peso\":2210,\"furca\":48.5,\"total\":52.5,\"obs\":\"F\",\"duvida\":[]}]}";
 }
+/* Transferência pelos destinos de uma amostragem: por cada tanque de destino, uma transferência por tanque de origem
+   (origem do peixe, ou o tanque da amostragem) + cópia dos peixes como ponto de partida nesse tanque.
+   S.xfer[destino]={xs:{origem:id da transferência}, s:id da amostragem copiada}; guardar de novo atualiza em vez de duplicar */
+function sampleXfer(id,S,gd){var X=S.xfer||{},nx={},T=transfers();
+  function xids(r){var o=r.xs?Object.keys(r.xs).map(function(k){return r.xs[k]}):[];if(r.x)o.push(r.x);return o}
+  function dropX(xid){var i=T.findIndex(function(z){return z.id===xid});if(i>=0)T.splice(i,1)}
+  Object.keys(X).forEach(function(to){if(gd[to])return;var r=X[to];xids(r).forEach(dropX);
+    if(r.s&&BYID[to]){var t3=tankData(to),c=(t3.samples||[]).filter(function(z){return z.id===r.s})[0];t3.samples=(t3.samples||[]).filter(function(z){return z.id!==r.s});if(c)sampleToFicha(to,c,null);t3.updatedAt=Date.now()}
+    logTo(tankData(id),"Transferência da amostragem de "+fdShort(S.t)+" para "+to+" anulada")});
+  Object.keys(gd).forEach(function(to){var L=gd[to],r=X[to]||{},old={},isNewX=!r.s,xs={};if(r.xs)Object.keys(r.xs).forEach(function(k){old[k]=r.xs[k]});if(r.x)old[id]=r.x;
+    var byF={};L.forEach(function(x){var f=x.orig&&BYID[x.orig]&&x.orig!==to?x.orig:id;(byF[f]=byF[f]||[]).push(x)});
+    Object.keys(old).forEach(function(f){if(!byF[f])dropX(old[f])});
+    Object.keys(byF).forEach(function(f){var M=byF[f],kgT=M.reduce(function(p,x){return p+Math.max(0,(x.w||0)-(x.tg!=null?x.tg:0))},0)/1000;
+      var rec=old[f]?T.filter(function(z){return z.id===old[f]})[0]:null,nw=!rec;
+      if(!rec){rec={id:"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),createdAt:Date.now()};T.push(rec)}
+      Object.assign(rec,{t:S.t,from:f,to:to,out:"",outDetail:"",species:S.org||"",qty:M.length,kg:Math.round(kgT*10)/10,notes:"Amostragem de "+fdShort(S.t)+(f!==id?" (folha do "+BYID[id].label+")":""),sample:S.id,by:me?me.name:""});
+      if(nw){var desc=M.length+" peixes"+(rec.kg?" · "+kg(rec.kg)+" kg":"");logTo(tankData(f),"Transferência → "+BYID[to].label+" · "+desc+" (amostragem de "+fdShort(S.t)+")");logTo(tankData(to),"Transferência ← "+BYID[f].label+" · "+desc+" (amostragem de "+fdShort(S.t)+")");tankData(f).updatedAt=Date.now()}
+      xs[f]=rec.id});
+    if(T.length>LIM.transfers)state.transfers=T.slice(-LIM.transfers);
+    var t3=tankData(to),N=r.s?(t3.samples||[]).filter(function(z){return z.id===r.s})[0]:null;
+    if(!N){N={id:newId("s"),t:S.t,org:S.org||tankSpecies(to),lote:S.lote,age:S.age}}
+    Object.assign(N,{from:S.id,fromTank:id,anP:S.anP,anD:S.anD,an:S.an,temp:S.temp,taras:S.taras,tara:null,by:me?me.name:"",upd:Date.now(),ind:clean(L),obs:"Ponto de partida: peixes vindos da amostragem do "+BYID[id].label+" ("+fdShort(S.t)+")"});
+    N.w=N.ind.map(function(x){return Math.max(0,(x.w||0)-(x.tg||0))}).filter(function(x){return x>0});
+    var pvN=prevSample(to,N);N.nTotal=(pvN&&pvN.nTotal!=null?pvN.nTotal:0)+L.length;
+    t3.samples=(t3.samples||[]).filter(function(z){return z.id!==N.id}).concat([clean(N)]).sort(function(a,b){return a.t-b.t});t3.updatedAt=Date.now();
+    if(isNewX){if(t3.status==="empty"){logTo(t3,"Estado: Vazio → Operacional");t3.status="ok"}if(!t3.species&&S.org)t3.species=S.org}
+    sampleToFicha(to,N,sampleCalc(N,prevSample(to,N)));nx[to]={xs:xs,s:N.id}});
+  S.xfer=Object.keys(nx).length?nx:null}
+/* Folhas de amostragem com pesos em kg ("3,900" na coluna PESO (g)): se os pesos são todos pequenos e os peixes medem mais de 15 cm, passa para gramas */
+function fixKgWeights(I){var W=I.filter(function(x){return x.w>0}),L=I.filter(function(x){return (x.fl||x.tl)>0});if(!W.length||!L.length)return false;
+  var maxW=Math.max.apply(null,W.map(function(x){return x.w})),avgL=L.reduce(function(p,x){return p+(x.tl||x.fl)},0)/L.length;
+  if(maxW<30&&avgL>15){I.forEach(function(x){if(x.w>0)x.w=Math.round(x.w*1000*10)/10});return true}return false}
 function startSampleScan(defTank){
   if(readOnly){toast("Só leitura — não tem permissão para alterar");return}
   loadAiCfg().then(function(c){
@@ -1591,48 +1605,60 @@ function runSampleScan(file,defTank){
 function showSampleReview(j,url,defTank){
   /* compatível com a resposta antiga (grupos por tanque) */
   var raw=j.individuos||[];if(!raw.length&&(j.grupos||j.groups))(j.grupos||j.groups).forEach(function(g){(g.individuos||[]).forEach(function(x){raw.push(Object.assign({origem:g.tanque},x))})});
-  var I=raw.map(function(x){var d={};(x.duvida||x.doubt||[]).forEach(function(k){d[k]=1});return {no:null,orig:normTank(x.origem)||String(x.origem||"").trim().toUpperCase(),w:numOr(x.peso),fl:numOr(x.furca),tl:numOr(x.total),obs:String(x.obs||"").trim(),dv:d}}).filter(function(x){return x.w||x.fl||x.tl||x.obs});
+  function tk(v){return normTank(v)||String(v||"").trim().toUpperCase().replace(/\s+/g,"")}
+  var I=raw.map(function(x){var d={};(x.duvida||x.doubt||[]).forEach(function(k){d[k]=1});var ch=String(x.chip||"").trim();if(/^[-—–\/\\.]*$/.test(ch))ch="";
+    var wp=parseFloat(String(x.peso==null?"":x.peso).replace(",","."));return {orig:tk(x.origem),dest:tk(x.destino),chip:ch,w:isFinite(wp)?Math.round(wp*1000)/1000:null,fl:numOr(x.furca),tl:numOr(x.total),obs:String(x.obs||"").trim(),dv:d}}).filter(function(x){return x.w||x.fl||x.tl||x.obs});
   if(!I.length){openSheet("Leitura da folha","",'<p class="empty">Não foi possível encontrar peixes nesta fotografia.</p><button class="btn wide" id="sc-again">Tirar outra fotografia</button>',function(){$("sc-again").onclick=function(){closeSheet();startSampleScan(defTank)}});return}
-  var dest=normTank(j.tanque)||defTank||"",an=j.anestesia||{},d0=j.data&&/^\d{4}-\d{2}-\d{2}$/.test(j.data)?j.data:todayKey();
+  var kgFix=fixKgWeights(I);
+  var main0=normTank(j.tanque)||defTank||"",an=j.anestesia||{},d0=j.data&&/^\d{4}-\d{2}-\d{2}$/.test(j.data)?j.data:todayKey();
+  I.forEach(function(x){if(x.orig===main0)x.orig="";if(x.dest===main0)x.dest=""});
+  var anT=numOr(an.tanque!=null?an.tanque:(an.dose!=null?an.dose:an.ppm)),anTi=numOr(an.tina);
   function v(x){return x==null?"":String(x).replace(".",",")}
-  var opts=TANKS.slice().sort(byGroup).map(function(t){return t.id});
-  var origins=[];I.forEach(function(x){if(x.orig&&origins.indexOf(x.orig)<0)origins.push(x.orig)});
+  var opts=TANKS.slice().sort(byGroup).map(function(t){return t.id}),hasChip=I.some(function(x){return x.chip});
   var body='<details class="sc-photo"><summary>Ver fotografia lida</summary><img src="'+url+'" alt=""></details>'+
-    '<p class="hint">Confira os valores. Os duvidosos estão a amarelo.</p>'+
-    '<div class="formgrid"><div class="field"><label class="lbl" for="ss-tk">Tanque da amostragem</label><select id="ss-tk" class="ss-sel"><option value="">Escolher…</option>'+opts.map(function(o){return '<option'+(o===dest?' selected':'')+'>'+o+'</option>'}).join("")+'</select></div>'+
+    '<p class="hint">Confira os valores. Os duvidosos estão a amarelo.'+(kgFix?' <b>Os pesos estavam em kg e foram passados para gramas.</b>':'')+'</p>'+
+    '<div class="formgrid"><div class="field"><label class="lbl" for="ss-tk">Tanque da amostragem</label><select id="ss-tk" class="ss-sel"><option value="">Escolher…</option>'+opts.map(function(o){return '<option'+(o===main0?' selected':'')+'>'+o+'</option>'}).join("")+'</select></div>'+
       '<div class="field"><label class="lbl" for="ss-d">Data</label><input id="ss-d" type="date" max="'+todayKey()+'" value="'+d0+'"></div></div>'+
-    '<div class="formgrid smp-meta3"><div class="field"><label class="lbl" for="ss-anp">Anestesia</label><input id="ss-anp" value="'+esc(an.produto||"")+'" placeholder="Produto"></div>'+
-      '<div class="field"><label class="lbl" for="ss-and">Dose (mL)</label><input id="ss-and" inputmode="decimal" value="'+v(numOr(an.dose!=null?an.dose:an.ppm))+'"></div>'+
-      '<div class="field"><label class="lbl" for="ss-temp">Temp. (°C)</label><input id="ss-temp" inputmode="decimal" value="'+v(numOr(j.temp))+'"></div></div>'+
-    (origins.length?'<div class="ss-dest"><div class="lbl">Para onde foi cada grupo?</div><p class="hint" style="margin:2px 0 8px">Por defeito vão todos para o tanque da amostragem. Se a folha tiver peixes que foram para tanques diferentes, escolha aqui — fica uma amostragem por tanque.</p>'+
-      origins.map(function(o){var n=I.filter(function(x){return x.orig===o}).length;return '<div class="ss-dr"><b>'+esc(o)+'</b><small>'+n+(n===1?' peixe':' peixes')+'</small><span>→</span><select class="ss-sel" data-dest="'+esc(o)+'"><option value="">o da amostragem</option>'+opts.map(function(t){return '<option>'+t+'</option>'}).join("")+'</select></div>'}).join("")+'</div>':'')+
-    '<div class="ind-wrap" style="max-height:none;margin-top:10px"><table class="indt has-og"><thead><tr><th>Nº</th><th>Origem<small>tanque</small></th><th>Peso<small>g</small></th><th>Furca<small>cm</small></th><th>Total<small>cm</small></th><th>Obs.</th></tr></thead><tbody>'+
-      I.map(function(x,i){function c(k,val,mode,dk){return '<td'+(k==="orig"?' class="og"':'')+'><input class="'+(x.dv[dk]?'doubt':'')+'" data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+(k==="orig"?'list="tk-dl" autocapitalize="characters" ':'')+'value="'+esc(k==="obs"||k==="orig"?val:v(val))+'"></td>'}
-        return '<tr><td class="n">'+(i+1)+'</td>'+c("orig",x.orig,"","origem")+c("w",x.w,"decimal","peso")+c("fl",x.fl,"decimal","furca")+c("tl",x.tl,"decimal","total")+c("obs",x.obs,"","obs")+'</tr>'}).join("")+'</tbody></table></div>'+
+    '<div class="smp-box"><div class="lbl">Anestesia</div>'+
+      '<div class="an-r"><b>Produto</b><input id="ss-anp" value="'+esc(an.produto||"")+'" placeholder="Produto" style="grid-column:span 3"></div>'+
+      '<div class="an-r"><b>No tanque</b><input id="ss-and" inputmode="decimal" placeholder="Dose" value="'+v(anT)+'"><small>mL</small></div>'+
+      '<div class="an-r"><b>Na tina</b><input id="ss-and2" inputmode="decimal" placeholder="Dose" value="'+v(anTi)+'"><small>mL</small></div>'+
+      '<div class="formgrid" style="margin-top:6px"><div class="field"><label class="lbl" for="ss-temp">Temp. água (°C)</label><input id="ss-temp" inputmode="decimal" value="'+v(numOr(j.temp))+'"></div></div></div>'+
+    '<div id="ss-sum"></div>'+
+    '<div class="ind-wrap" style="max-height:none;margin-top:10px"><table class="indt has-og'+(hasChip?' has-net':'')+'"><thead><tr><th>Nº</th><th class="c-og">Origem<small>veio de</small></th><th class="c-dst">Destino<small>vai para</small></th>'+(hasChip?'<th class="c-ta">Chip</th>':'')+'<th class="c-w">Peso<small>g</small></th><th class="c-fl">Furca<small>cm</small></th><th class="c-tl">Total<small>cm</small></th><th class="c-obs">Obs.</th></tr></thead><tbody id="ss-b">'+
+      I.map(function(x,i){function c(k,val,mode,dk,cls){return '<td'+(cls?' class="'+cls+'"':'')+'><input class="'+(x.dv[dk]?'doubt':'')+'" data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+(cls&&cls.indexOf("og")>=0?'list="tk-dl" autocapitalize="characters" placeholder="'+esc(main0)+'" ':'')+'value="'+esc(k==="obs"||k==="orig"||k==="dest"||k==="chip"?val:v(val))+'"></td>'}
+        return '<tr><td class="n">'+(i+1)+'</td>'+c("orig",x.orig,"","origem","og")+c("dest",x.dest,"","destino","og dst")+(hasChip?c("chip",x.chip,"","chip",""):'')+c("w",x.w,"decimal","peso")+c("fl",x.fl,"decimal","furca")+c("tl",x.tl,"decimal","total")+c("obs",x.obs,"","obs")+'</tr>'}).join("")+'</tbody></table></div>'+
     '<datalist id="tk-dl">'+opts.map(function(o){return '<option value="'+o+'">'}).join("")+'</datalist>'+
     '<button class="btn smp wide" id="ss-save" style="margin-top:12px;justify-content:center">Criar amostragem</button>';
-  openSheet("Folha de amostragem lida",I.length+" peixes"+(origins.length?" · origem: "+origins.join(", "):""),body,function(m){
+  openSheet("Folha de amostragem lida",I.length+" peixes",body,function(m){
+    var XF=true;
+    function main(){return $("ss-tk").value}
+    function sum(){var mt=main()||"?",g={},n=0;I.forEach(function(x){if(x.dest&&x.dest!==main()){g[x.dest]=(g[x.dest]||0)+1;n++}});
+      if($("ss-xf"))XF=$("ss-xf").checked;
+      $("ss-sum").innerHTML=n?'<div class="smp-box"><div class="lbl">Por tanque de destino</div><div class="dst-sum">'+Object.keys(g).map(function(k){return '<span><i class="dsttag">→ '+esc(k)+'</i>'+g[k]+(g[k]===1?' peixe':' peixes')+'</span>'}).join("")+(I.length>n?'<span><i class="dsttag">fica no '+esc(mt)+'</i>'+(I.length-n)+'</span>':'')+'</div>'+
+        '<label class="check smp-split"><input type="checkbox" id="ss-xf"'+(XF?' checked':'')+'> Registar a transferência dos peixes para os tanques de destino <small>A amostragem fica toda no '+esc(mt)+'; cada destino recebe uma transferência e os seus peixes como ponto de partida.</small></label></div>':'';
+      var ok=Object.keys(g).every(function(k){return BYID[k]});$("ss-save").textContent=n&&XF?"Criar amostragem e transferências":"Criar amostragem"}
     m.addEventListener("input",function(e){var t=e.target;if(t.dataset.r==null)return;var x=I[+t.dataset.r];t.classList.remove("doubt");
-      if(t.dataset.c==="obs")x.obs=t.value;else if(t.dataset.c==="orig")x.orig=t.value.toUpperCase().replace(/\s+/g,"");else x[t.dataset.c]=numOr(t.value)});
-    function destOf(o){var sl=m.querySelector('[data-dest="'+(window.CSS&&CSS.escape?CSS.escape(o):o)+'"]');return sl&&sl.value?sl.value:""}
-    function label(){var main=$("ss-tk").value,set={};I.forEach(function(x){set[destOf(x.orig)||main||"?"]=1});var k=Object.keys(set);$("ss-save").textContent=k.length>1?"Criar "+k.length+" amostragens ("+k.join(", ")+")":"Criar amostragem"}
-    m.querySelectorAll("[data-dest]").forEach(function(sl){sl.onchange=label});$("ss-tk").addEventListener("change",label);
-    $("ss-save").onclick=function(){
-      var split=false,d=$("ss-d").value||todayKey(),t=new Date(d+"T10:00:00").getTime(),anp=$("ss-anp").value.trim()||null,and=numOr($("ss-and").value),temp=numOr($("ss-temp").value);
-      var groups={};
-      var tk=$("ss-tk").value,need=I.some(function(x){return !destOf(x.orig)});if(need&&!tk){toast("Escolha o tanque da amostragem");$("ss-tk").focus();return}
-      I.forEach(function(x){var k=destOf(x.orig)||tk;(groups[k]=groups[k]||[]).push(x)});
-      var done=[];
-      Object.keys(groups).forEach(function(id){var org=(j.especie&&String(j.especie).trim())||tankSpecies(id)||"Peixe";
-        var S={id:newId("s"),t:t,org:org,anP:anp,anD:and,temp:temp,lote:j.lote||null,age:j.idade||null,by:me?me.name:"",upd:Date.now(),src:"folha"};
-        var pv=prevSample(id,S);S.nTotal=numOr(j.n_tanque)!=null?numOr(j.n_tanque):(pv&&pv.nTotal!=null?pv.nTotal:null);if(!S.lote&&pv&&pv.lote)S.lote=pv.lote;
-        S.ind=groups[id].map(function(x){var o={};var og=normTank(x.orig)||x.orig;if(og&&!split)o.orig=og;if(x.w>0)o.w=x.w;if(x.fl>0)o.fl=x.fl;if(x.tl>0)o.tl=x.tl;if((x.obs||"").trim())o.obs=x.obs.trim();return o}).filter(function(o){return o.w||o.fl||o.tl||o.obs});
-        S.w=S.ind.map(function(x){return x.w}).filter(function(x){return x>0});
-        var t2=tankData(id),A=(t2.samples||[]).concat([clean(S)]).sort(function(a,b){return a.t-b.t});t2.samples=A.slice(-200);t2.updatedAt=Date.now();
-        var c=sampleCalc(S,prevSample(id,S)),n=sampleNo(id,S),og2=split?"":(function(){var o=[];S.ind.forEach(function(x){if(x.orig&&o.indexOf(x.orig)<0)o.push(x.orig)});return o.length?", origem "+o.join("/"):""})();
-        logTo(t2,sampleName(n)+" de "+org+" ("+fdShort(S.t)+", folha)"+(c.mean!=null?": peso médio "+nf1(c.mean)+" g":"")+", n="+S.ind.length+og2);
-        sampleToFicha(id,S,c);done.push(BYID[id].label)});
-      persist("Amostragem criada: "+done.join(", "));closeSheet();renderPanel()};
+      if(t.dataset.c==="obs"||t.dataset.c==="chip")x[t.dataset.c]=t.value;else if(t.dataset.c==="orig"||t.dataset.c==="dest"){x[t.dataset.c]=t.value.toUpperCase().replace(/\s+/g,"");if(t.dataset.c==="dest")sum()}else x[t.dataset.c]=numOr(t.value)});
+    m.addEventListener("change",function(e){if(e.target.id==="ss-xf"){XF=e.target.checked;sum()}});
+    $("ss-tk").addEventListener("change",function(){m.querySelectorAll('#ss-b td.og input').forEach(function(i){i.placeholder=main()});sum()});sum();
+    $("ss-save").onclick=function(){var id=main();if(!id){toast("Escolha o tanque da amostragem");$("ss-tk").focus();return}
+      var bad=[];I.forEach(function(x){[x.orig,x.dest].forEach(function(t){if(t&&!BYID[t]&&bad.indexOf(t)<0)bad.push(t)})});if(bad.length){toast("Tanque desconhecido: "+bad.join(", "));return}
+      var d=$("ss-d").value||todayKey(),t=new Date(d+"T10:00:00").getTime(),anp=$("ss-anp").value.trim(),a1=numOr($("ss-and").value),a2=numOr($("ss-and2").value),temp=numOr($("ss-temp").value);
+      var org=(j.especie&&String(j.especie).trim())||tankSpecies(id)||"Peixe";
+      var S={id:newId("s"),t:t,org:org,temp:temp,lote:j.lote||null,age:j.idade||null,by:me?me.name:"",upd:Date.now(),src:"folha"};
+      S.an=[{l:"Tanque",p:anp,d:a1},{l:"Tina",p:anp,d:a2}].filter(function(a){return a.d!=null||(a.l==="Tanque"&&a.p)});var a0=S.an[0]||{};S.anP=a0.p||null;S.anD=a0.d!=null?a0.d:null;
+      var pv=prevSample(id,S);S.nTotal=numOr(j.n_tanque)!=null?numOr(j.n_tanque):(pv&&pv.nTotal!=null?pv.nTotal:null);if(!S.lote&&pv&&pv.lote)S.lote=pv.lote;
+      S.ind=I.map(function(x){var o={orig:x.orig||id};if(x.dest&&x.dest!==id)o.dest=x.dest;if(x.w>0)o.w=x.w;if(x.fl>0)o.fl=x.fl;if(x.tl>0)o.tl=x.tl;
+        var ob=(x.obs||"").trim(),ch=String(x.chip||"").trim();if(ch)ob=(ob?ob+" · ":"")+"chip "+ch;if(ob)o.obs=ob;return o}).filter(function(o){return o.w||o.fl||o.tl||o.obs});
+      S.w=S.ind.map(function(x){return x.w}).filter(function(x){return x>0});
+      var gd={};if(XF)S.ind.forEach(function(x){if(x.dest)(gd[x.dest]=gd[x.dest]||[]).push(x)});
+      if(Object.keys(gd).length)sampleXfer(id,S,gd);
+      var t2=tankData(id);t2.samples=(t2.samples||[]).concat([clean(S)]).sort(function(a,b){return a.t-b.t}).slice(-200);t2.updatedAt=Date.now();
+      var c=sampleCalc(S,prevSample(id,S)),n=sampleNo(id,S);
+      logTo(t2,sampleName(n)+" de "+org+" ("+fdShort(S.t)+", folha)"+(c.mean!=null?": peso médio "+nf1(c.mean)+" g":"")+", n="+S.ind.length);
+      sampleToFicha(id,S,c);
+      var k=Object.keys(gd);persist("Amostragem do "+BYID[id].label+" criada"+(k.length?" · transferência para "+k.join(", "):""));closeSheet();renderPanel()};
   });
 }
 /* A amostragem passa para a ficha do tanque (crescimento): peso médio e comprimento total médio (ou à furca) */
