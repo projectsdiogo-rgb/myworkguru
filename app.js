@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261222162026";
+var APP_VERSION="20261222163121";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1382,7 +1382,7 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
     '<div class="formgrid smp-meta">'+F("s-lote","Lote",S.lote,"","","")+F("s-age","Idade",S.age,"Ex.: 2 anos","","")+F("s-nt","Nº no tanque",S.nTotal,"","numeric","")+F("s-dead","Mortos",S.dead,"desde a anterior","numeric","")+'</div>'+
     '<div class="smp-box"><div class="lbl">Anestesia</div>'+AN.map(function(a,i){return '<div class="an-r"><b>'+(i?'Na tina':'No tanque')+'</b><input id="s-anp'+i+'" placeholder="Produto" autocomplete="off" value="'+esc(a.p||"")+'"><input id="s-and'+i+'" inputmode="decimal" placeholder="Dose (mL)" autocomplete="off" value="'+esc(v(a.d))+'"><small>mL</small></div>'}).join("")+
       '<div class="formgrid" style="margin-top:6px">'+F("s-temp","Temp. água (°C)",S.temp,"Ex.: 24,5","decimal","")+'</div></div>'+
-    '<div class="smp-box"><div class="lbl">Taras <small>— a descontar do peso (toalha, manga, chalavar…)</small></div><div id="s-taras"></div>'+(readOnly?'':'<button type="button" class="btn ghost sm" id="s-tadd">+ Tara</button>')+'<p class="hint" id="s-tarah" style="margin:6px 0 0">Escreva os pesos como saem na balança e escolha em cada peixe a tara usada.</p></div>'+
+    '<div class="smp-box"><div class="lbl">Taras <small>— a descontar do peso (toalha, manga, chalavar…)</small></div><div id="s-taras"></div>'+(readOnly?'':'<button type="button" class="btn ghost sm" id="s-tadd">+ Tara</button>')+'<div id="s-trng"></div><p class="hint" id="s-tarah" style="margin:6px 0 0">Escreva os pesos como saem na balança e escolha em cada peixe a tara usada.</p></div>'+
     '<div class="lbl" style="margin-top:14px;display:flex;justify-content:space-between;align-items:baseline">Indivíduos <small id="s-indn" style="text-transform:none;letter-spacing:0"></small></div>'+
     (readOnly?'':'<div class="ind-mode" role="tablist"><button type="button" data-im="one">Peixe a peixe</button><button type="button" data-im="tab">Tabela</button></div>')+
     '<div id="ind-area"></div>'+
@@ -1401,7 +1401,10 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
     function netTxt(w,x){var t=tg(x);return w>0?nf1(Math.max(0,w-t),1):""}
     function taraOpts(sel){return '<option value="">sem</option>'+TARAS.filter(function(t){return t.n}).map(function(t){return '<option value="'+esc(t.n)+'"'+(t.n===sel?' selected':'')+'>'+esc(t.n)+'</option>'}).join("")}
     function renderTaras(){var el=$("s-taras");if(!el)return;el.innerHTML=TARAS.map(function(t,i){return '<div class="ta-r"><input data-tn="'+i+'" placeholder="Nome (ex.: Toalha)" value="'+esc(t.n||"")+'"'+(readOnly?' disabled':'')+'><input data-tg="'+i+'" inputmode="decimal" placeholder="Peso" value="'+esc(v(t.g))+'"'+(readOnly?' disabled':'')+'><small>g</small>'+(readOnly?'':'<button type="button" class="rdel ta-x" data-tx="'+i+'" title="Tirar">×</button>')+'</div>'}).join("")||'<p class="hint" style="margin:0">Sem tara — os pesos ficam como escritos.</p>'}
-    function taraChanged(){clearTimeout(taraChanged.t);taraChanged.t=setTimeout(function(){if(MODE==="tab"){var w=$("ind-area").querySelector(".ind-wrap"),y=w?w.scrollTop:0;renderTable.keep=true;renderTable();var w2=$("ind-area").querySelector(".ind-wrap");if(w2)w2.scrollTop=y}else renderOne();show()},300)}
+    function drawRng(){var el=$("s-trng");if(!el)return;var n=Math.max(1,nFilled());el.innerHTML=!readOnly&&taraNow()?taraRangeHTML(TARAS,n):"";
+      if($("tr-ok"))$("tr-ok").onclick=function(){var a=parseInt($("tr-a").value,10),b=parseInt($("tr-b").value,10),nm=$("tr-n").value;if(!(a>=1&&b>=a)){toast("Indique os números dos peixes");return}
+        for(var i=a-1;i<b;i++){if(!IND[i])IND[i]={obs:""};IND[i].ta=nm}toast((nm||"Sem tara")+": peixes "+a+" a "+b);taraChanged(true);setTimeout(function(){if($("tr-a")){$("tr-a").value=b+1;$("tr-b").value=Math.max(b+1,nFilled())}},400)}}
+    function taraChanged(){drawRng();clearTimeout(taraChanged.t);taraChanged.t=setTimeout(function(){if(MODE==="tab"){var w=$("ind-area").querySelector(".ind-wrap"),y=w?w.scrollTop:0;renderTable.keep=true;renderTable();var w2=$("ind-area").querySelector(".ind-wrap");if(w2)w2.scrollTop=y}else renderOne();show()},300)}
     function pnum(x){x=String(x).replace(",",".").trim();if(!x)return null;var n=parseFloat(x);return isFinite(n)?n:null}
     function filled(x){return x&&(x.w>0||x.fl>0||x.tl>0||(x.obs||"").trim())}
     function nFilled(){return IND.filter(filled).length}
@@ -1468,7 +1471,7 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
       if(md==="one"){IND=IND.filter(filled);cur=IND.length;IND.push({obs:""})}else{IND=IND.filter(filled)}
       MODE=md;m.querySelectorAll("[data-im]").forEach(function(b){b.classList.toggle("on",b.dataset.im===md)});(md==="one"?renderOne:renderTable)();show()}
     m.querySelectorAll("[data-im]").forEach(function(b){b.onclick=function(){setMode(b.dataset.im)}});
-    renderTaras();
+    renderTaras();drawRng();
     $("s-taras").addEventListener("input",function(e){var t=e.target;if(t.dataset.tn!=null){var i=+t.dataset.tn,old=TARAS[i].n;TARAS[i].n=t.value.trim();IND.forEach(function(x){if(old&&x.ta===old)x.ta=TARAS[i].n})}else if(t.dataset.tg!=null)TARAS[+t.dataset.tg].g=pnum(t.value);taraChanged()});
     $("s-taras").addEventListener("click",function(e){var b=e.target.closest("[data-tx]");if(!b)return;var i=+b.dataset.tx,n=TARAS[i].n;TARAS.splice(i,1);IND.forEach(function(x){if(x.ta===n)x.ta=""});renderTaras();taraChanged()});
     if($("s-tadd"))$("s-tadd").onclick=function(){var names=["Toalha","Manga","Chalavar","Balde"],used=TARAS.map(function(t){return t.n}),nm=names.filter(function(n){return used.indexOf(n)<0})[0]||"";TARAS.push({n:nm,g:null});renderTaras();var el=$("s-taras").querySelector('[data-tg="'+(TARAS.length-1)+'"]');if(el)el.focus();taraChanged()};
@@ -1581,6 +1584,8 @@ function sampleXfer(id,S,gd){var X=S.xfer||{},nx={},T=transfers();
     sampleToFicha(to,N,sampleCalc(N,prevSample(to,N)));nx[to]={xs:xs,s:N.id}});
   S.xfer=Object.keys(nx).length?nx:null}
 /* Folhas de amostragem com pesos em kg ("3,900" na coluna PESO (g)): se os pesos são todos pequenos e os peixes medem mais de 15 cm, passa para gramas */
+/* ferramenta: aplicar uma tara a um intervalo de peixes (ex.: do 2 ao 21 → Manga) */
+function taraRangeHTML(TAR,n){return '<div class="ta-rng"><span>Aplicar</span><select id="tr-n">'+TAR.filter(function(t){return t.n}).map(function(t){return '<option value="'+esc(t.n)+'">'+esc(t.n)+'</option>'}).join("")+'<option value="">Sem tara</option></select><span>do peixe</span><input id="tr-a" inputmode="numeric" value="1"><span>ao</span><input id="tr-b" inputmode="numeric" value="'+n+'"><button type="button" class="btn ghost sm" id="tr-ok">Aplicar</button></div>'}
 function fixKgWeights(I){var W=I.filter(function(x){return x.w>0}),L=I.filter(function(x){return (x.fl||x.tl)>0});if(!W.length||!L.length)return false;
   var maxW=Math.max.apply(null,W.map(function(x){return x.w})),avgL=L.reduce(function(p,x){return p+(x.tl||x.fl)},0)/L.length;
   if(maxW<30&&avgL>15){I.forEach(function(x){if(x.w>0)x.w=Math.round(x.w*1000*10)/10});return true}return false}
@@ -1624,14 +1629,31 @@ function showSampleReview(j,url,defTank){
       '<div class="an-r"><b>No tanque</b><input id="ss-and" inputmode="decimal" placeholder="Dose" value="'+v(anT)+'"><small>mL</small></div>'+
       '<div class="an-r"><b>Na tina</b><input id="ss-and2" inputmode="decimal" placeholder="Dose" value="'+v(anTi)+'"><small>mL</small></div>'+
       '<div class="formgrid" style="margin-top:6px"><div class="field"><label class="lbl" for="ss-temp">Temp. água (°C)</label><input id="ss-temp" inputmode="decimal" value="'+v(numOr(j.temp))+'"></div></div></div>'+
+    '<div class="smp-box"><div class="lbl">Taras <small>— toalha, manga… (o que estava na balança com o peixe)</small></div><div id="ss-taras"></div><button type="button" class="btn ghost sm" id="ss-tadd">+ Tara</button><div id="ss-trng"></div></div>'+
     '<div id="ss-sum"></div>'+
-    '<div class="ind-wrap" style="max-height:none;margin-top:10px"><table class="indt has-og'+(hasChip?' has-net':'')+'"><thead><tr><th>Nº</th><th class="c-og">Origem<small>veio de</small></th><th class="c-dst">Destino<small>vai para</small></th>'+(hasChip?'<th class="c-ta">Chip</th>':'')+'<th class="c-w">Peso<small>g</small></th><th class="c-fl">Furca<small>cm</small></th><th class="c-tl">Total<small>cm</small></th><th class="c-obs">Obs.</th></tr></thead><tbody id="ss-b">'+
-      I.map(function(x,i){function c(k,val,mode,dk,cls){return '<td'+(cls?' class="'+cls+'"':'')+'><input class="'+(x.dv[dk]?'doubt':'')+'" data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+(cls&&cls.indexOf("og")>=0?'list="tk-dl" autocapitalize="characters" placeholder="'+esc(main0)+'" ':'')+'value="'+esc(k==="obs"||k==="orig"||k==="dest"||k==="chip"?val:v(val))+'"></td>'}
-        return '<tr><td class="n">'+(i+1)+'</td>'+c("orig",x.orig,"","origem","og")+c("dest",x.dest,"","destino","og dst")+(hasChip?c("chip",x.chip,"","chip",""):'')+c("w",x.w,"decimal","peso")+c("fl",x.fl,"decimal","furca")+c("tl",x.tl,"decimal","total")+c("obs",x.obs,"","obs")+'</tr>'}).join("")+'</tbody></table></div>'+
+    '<div class="ind-wrap" style="max-height:none;margin-top:10px" id="ss-tbl"></div>'+
     '<datalist id="tk-dl">'+opts.map(function(o){return '<option value="'+o+'">'}).join("")+'</datalist>'+
     '<button class="btn smp wide" id="ss-save" style="margin-top:12px;justify-content:center">Criar amostragem</button>';
+  var TAR=[];
+  function tgOf(x){var t=TAR.filter(function(z){return z.n&&z.n===x.ta})[0];return t&&t.g>0?+t.g:0}
+  function hasT(){return TAR.some(function(t){return t.n&&t.g>0})}
+  function tableHTML(){return '<table class="indt has-og'+(hasChip||hasT()?' has-net':'')+'"><thead><tr><th>Nº</th><th class="c-og">Origem<small>veio de</small></th><th class="c-dst">Destino<small>vai para</small></th>'+(hasChip?'<th class="c-ta">Chip</th>':'')+(hasT()?'<th class="c-ta">Tara</th><th class="c-w">Bruto<small>g</small></th><th class="net c-net">Líquido<small>g</small></th>':'<th class="c-w">Peso<small>g</small></th>')+'<th class="c-fl">Furca<small>cm</small></th><th class="c-tl">Total<small>cm</small></th><th class="c-obs">Obs.</th></tr></thead><tbody id="ss-b">'+
+      I.map(function(x,i){function c(k,val,mode,dk,cls){return '<td'+(cls?' class="'+cls+'"':'')+'><input class="'+(x.dv[dk]?'doubt':'')+'" data-r="'+i+'" data-c="'+k+'" '+(mode?'inputmode="'+mode+'" ':'')+(cls&&cls.indexOf("og")>=0?'list="tk-dl" autocapitalize="characters" placeholder="'+esc(main0)+'" ':'')+'value="'+esc(k==="obs"||k==="orig"||k==="dest"||k==="chip"?val:v(val))+'"></td>'}
+        var g=tgOf(x),net=x.w>0?nf1(Math.max(0,x.w-g),1):"";
+        return '<tr><td class="n">'+(i+1)+'</td>'+c("orig",x.orig,"","origem","og")+c("dest",x.dest,"","destino","og dst")+(hasChip?c("chip",x.chip,"","chip",""):'')+
+          (hasT()?'<td class="ta"><select data-r="'+i+'" data-c="ta"><option value="">sem</option>'+TAR.filter(function(t){return t.n}).map(function(t){return '<option value="'+esc(t.n)+'"'+(t.n===x.ta?' selected':'')+'>'+esc(t.n)+'</option>'}).join("")+'</select></td>':'')+
+          c("w",x.w,"decimal","peso")+(hasT()?'<td class="net" data-net="'+i+'">'+net+'</td>':'')+c("fl",x.fl,"decimal","furca")+c("tl",x.tl,"decimal","total")+c("obs",x.obs,"","obs")+'</tr>'}).join("")+'</tbody></table>'}
   openSheet("Folha de amostragem lida",I.length+" peixes",body,function(m){
     var XF=true;
+    function drawTable(){var w=$("ss-tbl"),y=w.scrollLeft;w.innerHTML=tableHTML();w.scrollLeft=y;$("ss-trng").innerHTML=hasT()?taraRangeHTML(TAR,I.length):"";
+      if($("tr-ok"))$("tr-ok").onclick=function(){var a=parseInt($("tr-a").value,10),b=parseInt($("tr-b").value,10),nm=$("tr-n").value;if(!(a>=1&&b>=a)){toast("Indique os números dos peixes");return}
+        for(var i=a-1;i<Math.min(b,I.length);i++)I[i].ta=nm;drawTable();toast((nm||"Sem tara")+": peixes "+a+" a "+Math.min(b,I.length));var na=Math.min(b,I.length)+1;if(na<=I.length){$("tr-a").value=na;$("tr-b").value=I.length}}}
+    function drawTaras(){$("ss-taras").innerHTML=TAR.map(function(t,i){return '<div class="ta-r"><input data-tn="'+i+'" placeholder="Nome (ex.: Toalha)" value="'+esc(t.n||"")+'"><input data-tg="'+i+'" inputmode="decimal" placeholder="Peso" value="'+esc(v(t.g))+'"><small>g</small><button type="button" class="rdel ta-x" data-tx="'+i+'">×</button></div>'}).join("")||'<p class="hint" style="margin:0">Sem tara — os pesos ficam como lidos.</p>'}
+    var tT=null;
+    $("ss-taras").addEventListener("input",function(e){var t=e.target;if(t.dataset.tn!=null){var i=+t.dataset.tn,old=TAR[i].n;TAR[i].n=t.value.trim();I.forEach(function(x){if(old&&x.ta===old)x.ta=TAR[i].n})}else if(t.dataset.tg!=null)TAR[+t.dataset.tg].g=numOr(t.value);clearTimeout(tT);tT=setTimeout(function(){drawTable();sum()},350)});
+    $("ss-taras").addEventListener("click",function(e){var b=e.target.closest("[data-tx]");if(!b)return;var i=+b.dataset.tx,n=TAR[i].n;TAR.splice(i,1);I.forEach(function(x){if(x.ta===n)x.ta=""});drawTaras();drawTable();sum()});
+    $("ss-tadd").onclick=function(){var names=["Toalha","Manga","Chalavar","Balde"],used=TAR.map(function(t){return t.n}),nm=names.filter(function(n){return used.indexOf(n)<0})[0]||"";var first=!TAR.length;TAR.push({n:nm,g:null});if(first)I.forEach(function(x){if(x.ta==null)x.ta=nm});drawTaras();drawTable();var el=$("ss-taras").querySelector('[data-tg="'+(TAR.length-1)+'"]');if(el)el.focus()};
+    drawTaras();drawTable();
     function main(){return $("ss-tk").value}
     function sum(){var mt=main()||"?",g={},n=0;I.forEach(function(x){if(x.dest&&x.dest!==main()){g[x.dest]=(g[x.dest]||0)+1;n++}});
       if($("ss-xf"))XF=$("ss-xf").checked;
@@ -1639,8 +1661,10 @@ function showSampleReview(j,url,defTank){
         '<label class="check smp-split"><input type="checkbox" id="ss-xf"'+(XF?' checked':'')+'> Registar a transferência dos peixes para os tanques de destino <small>A amostragem fica toda no '+esc(mt)+'; cada destino recebe uma transferência e os seus peixes como ponto de partida.</small></label></div>':'';
       var ok=Object.keys(g).every(function(k){return BYID[k]});$("ss-save").textContent=n&&XF?"Criar amostragem e transferências":"Criar amostragem"}
     m.addEventListener("input",function(e){var t=e.target;if(t.dataset.r==null)return;var x=I[+t.dataset.r];t.classList.remove("doubt");
+      if(t.dataset.c==="ta"){x.ta=t.value;var nc=m.querySelector('[data-net="'+t.dataset.r+'"]');if(nc)nc.textContent=x.w>0?nf1(Math.max(0,x.w-tgOf(x)),1):"";return}
+      if(t.dataset.c==="w"){x.w=numOr(t.value);var nc2=m.querySelector('[data-net="'+t.dataset.r+'"]');if(nc2)nc2.textContent=x.w>0?nf1(Math.max(0,x.w-tgOf(x)),1):"";return}
       if(t.dataset.c==="obs"||t.dataset.c==="chip")x[t.dataset.c]=t.value;else if(t.dataset.c==="orig"||t.dataset.c==="dest"){x[t.dataset.c]=t.value.toUpperCase().replace(/\s+/g,"");if(t.dataset.c==="dest")sum()}else x[t.dataset.c]=numOr(t.value)});
-    m.addEventListener("change",function(e){if(e.target.id==="ss-xf"){XF=e.target.checked;sum()}});
+    m.addEventListener("change",function(e){if(e.target.id==="ss-xf"){XF=e.target.checked;sum()}else if(e.target.dataset&&e.target.dataset.c==="ta")m.dispatchEvent(new Event("input"))||0});
     $("ss-tk").addEventListener("change",function(){m.querySelectorAll('#ss-b td.og input').forEach(function(i){i.placeholder=main()});sum()});sum();
     $("ss-save").onclick=function(){var id=main();if(!id){toast("Escolha o tanque da amostragem");$("ss-tk").focus();return}
       var bad=[];I.forEach(function(x){[x.orig,x.dest].forEach(function(t){if(t&&!BYID[t]&&bad.indexOf(t)<0)bad.push(t)})});if(bad.length){toast("Tanque desconhecido: "+bad.join(", "));return}
@@ -1650,8 +1674,9 @@ function showSampleReview(j,url,defTank){
       S.an=[{l:"Tanque",p:anp,d:a1},{l:"Tina",p:anp,d:a2}].filter(function(a){return a.d!=null||(a.l==="Tanque"&&a.p)});var a0=S.an[0]||{};S.anP=a0.p||null;S.anD=a0.d!=null?a0.d:null;
       var pv=prevSample(id,S);S.nTotal=numOr(j.n_tanque)!=null?numOr(j.n_tanque):(pv&&pv.nTotal!=null?pv.nTotal:null);if(!S.lote&&pv&&pv.lote)S.lote=pv.lote;
       S.ind=I.map(function(x){var o={orig:x.orig||id};if(x.dest&&x.dest!==id)o.dest=x.dest;if(x.w>0)o.w=x.w;if(x.fl>0)o.fl=x.fl;if(x.tl>0)o.tl=x.tl;
-        var ob=(x.obs||"").trim(),ch=String(x.chip||"").trim();if(ch)ob=(ob?ob+" · ":"")+"chip "+ch;if(ob)o.obs=ob;return o}).filter(function(o){return o.w||o.fl||o.tl||o.obs});
-      S.w=S.ind.map(function(x){return x.w}).filter(function(x){return x>0});
+        var g=tgOf(x);if(hasT()){if(x.ta&&g){o.ta=x.ta;o.tg=g}else o.tg=0}var ob=(x.obs||"").trim(),ch=String(x.chip||"").trim();if(ch)ob=(ob?ob+" · ":"")+"chip "+ch;if(ob)o.obs=ob;return o}).filter(function(o){return o.w||o.fl||o.tl||o.obs});
+      S.taras=TAR.filter(function(t){return t.n&&t.g>0}).map(function(t){return {n:t.n,g:t.g}});if(!S.taras.length)delete S.taras;
+      S.w=S.ind.map(function(x){return Math.max(0,x.w-(x.tg||0))}).filter(function(x){return x>0});
       var gd={};if(XF)S.ind.forEach(function(x){if(x.dest)(gd[x.dest]=gd[x.dest]||[]).push(x)});
       if(Object.keys(gd).length)sampleXfer(id,S,gd);
       var t2=tankData(id);t2.samples=(t2.samples||[]).concat([clean(S)]).sort(function(a,b){return a.t-b.t}).slice(-200);t2.updatedAt=Date.now();
