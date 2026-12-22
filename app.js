@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261222160912";
+var APP_VERSION="20261222161447";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1524,7 +1524,7 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
         var t3=tankData(to),N=r.s?(t3.samples||[]).filter(function(z){return z.id===r.s})[0]:null;
         if(!N){N={id:newId("s"),t:S.t,org:S.org||tankSpecies(to),lote:S.lote,age:S.age}}
         Object.assign(N,{from:S.id,fromTank:id,anP:S.anP,anD:S.anD,an:S.an,temp:S.temp,taras:S.taras,tara:null,by:me?me.name:"",upd:Date.now(),ind:clean(L),obs:"Ponto de partida: peixes vindos do "+BYID[id].label+" (amostragem de "+fdShort(S.t)+")"});
-        N.w=N.ind.map(function(x){return Math.max(0,(x.w||0)-(x.tg||0))}).filter(function(x){return x>0});N.nTotal=L.length;
+        N.w=N.ind.map(function(x){return Math.max(0,(x.w||0)-(x.tg||0))}).filter(function(x){return x>0});var pvN=prevSample(to,N);N.nTotal=(pvN&&pvN.nTotal!=null?pvN.nTotal:0)+L.length;N.nPrev=pvN&&pvN.nTotal!=null?pvN.nTotal:0;N.nIn=L.length;
         t3.samples=(t3.samples||[]).filter(function(z){return z.id!==N.id}).concat([clean(N)]).sort(function(a,b){return a.t-b.t});t3.updatedAt=Date.now();
         if(isNewX){var o=og(L),desc=L.length+" peixes"+(rec.kg?" · "+kg(rec.kg)+" kg":"");
           logTo(tankData(id),"Transferência → "+BYID[to].label+" · "+desc+" (amostragem de "+fdShort(S.t)+")");
