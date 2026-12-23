@@ -180,6 +180,7 @@ function indOf(S) { if (S.ind && S.ind.length) return S.ind.filter(x => x && (x.
 const fishTara = (S, x) => x && x.tg != null ? +x.tg || 0 : (+S.tara || 0);
 function indNet(S) { return indOf(S).map(x => { const t = fishTara(S, x); return t > 0 && x.w > 0 ? Object.assign({}, x, { w: Math.max(0, Math.round((x.w - t) * 10) / 10) }) : x; }); }
 const anList = (S) => S.an && S.an.length ? S.an.filter(a => a && (a.p || a.d != null)) : (S.anP || S.anD != null ? [{ l: "", p: S.anP || "", d: S.anD }] : []);
+const anTextT = (L) => (L || []).filter(a => a && (a.p || a.d != null)).map(a => (a.l ? a.l + ": " : "") + [a.p, a.d != null ? String(a.d).replace(".", ",") + " mL" : ""].filter(Boolean).join(" ")).join(" · ");
 const anText = (S) => anList(S).map(a => (a.l ? a.l + ": " : "") + [a.p, a.d != null ? String(a.d).replace(".", ",") + " mL" : ""].filter(Boolean).join(" ")).join(" · ");
 const taraText = (S) => S.taras && S.taras.length ? S.taras.map(t => t.n + " " + String(t.g).replace(".", ",") + " g").join(" · ") : (+S.tara ? String(S.tara).replace(".", ",") + " g" : "");
 const hasTara = (S) => indOf(S).some(x => fishTara(S, x) > 0);
@@ -476,8 +477,8 @@ function data_pesagens() {
   return { cols, rows };
 }
 function data_transferencias() {
-  const cols = [C("t", "Data", { type: "datetime" }), C("from", "Origem", { tk: 1 }), C("to", "Destino"), C("sp", "Espécie"), C("qty", "Nº de peixes", { num: 0 }), C("kg", "Peso (kg)", { num: 1 }), C("notes", "Notas", { wrap: 1 }), C("by", "Por")];
-  const rows = S.transfers.filter(x => inPeriod(x.t) && (tankOk(x.from) || (x.to && tankOk(x.to)) || (!UI.tank && !UI.grp))).map(x => ({ t: x.t, from: BYID[x.from] ? BYID[x.from].label : x.from || "", to: x.to ? (BYID[x.to] ? BYID[x.to].label : x.to) : (OUTL[x.out] || "Saída") + (x.outDetail ? " — " + x.outDetail : ""), sp: x.species || "", qty: x.qty || null, kg: x.kg || null, notes: x.notes || "", by: x.by || "" }));
+  const cols = [C("t", "Data", { type: "datetime" }), C("from", "Origem", { tk: 1 }), C("to", "Destino"), C("sp", "Espécie"), C("qty", "Nº de peixes", { num: 0 }), C("kg", "Peso (kg)", { num: 1 }), C("an", "Anestesia", { wrap: 1 }), C("notes", "Notas", { wrap: 1 }), C("by", "Por")];
+  const rows = S.transfers.filter(x => inPeriod(x.t) && (tankOk(x.from) || (x.to && tankOk(x.to)) || (!UI.tank && !UI.grp))).map(x => ({ t: x.t, an: anTextT(x.an), from: BYID[x.from] ? BYID[x.from].label : x.from || "", to: x.to ? (BYID[x.to] ? BYID[x.to].label : x.to) : (OUTL[x.out] || "Saída") + (x.outDetail ? " — " + x.outDetail : ""), sp: x.species || "", qty: x.qty || null, kg: x.kg || null, notes: x.notes || "", by: x.by || "" }));
   return { cols, rows };
 }
 function moveType(m) { return m.note === "Acerto de contagem" ? "Acerto" : m.kg >= 0 ? "Entrada" : "Retirada"; }

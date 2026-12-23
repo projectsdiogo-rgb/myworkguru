@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261222202124";
+var APP_VERSION="20261223113115";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -941,9 +941,11 @@ function tankOptions(sel,withOut,outLabel){
 function localDT(t){var d=new Date(t);function p(n){return(n<10?"0":"")+n}return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())}
 function trFromLabel(x){return x.from==="fora"?"Fora do mapa":(BYID[x.from]?BYID[x.from].label:x.from)}
 function trToLabel(x){if(x.to&&BYID[x.to])return BYID[x.to].label;var r=OUTL[x.out]||{label:"Saída"};return r.label+(x.outDetail?" ("+x.outDetail+")":"")}
+function anTxt(an){return (an||[]).filter(function(a){return a&&(a.p||a.d!=null)}).map(function(a){return (a.l?a.l+": ":"")+[a.p,a.d!=null?String(a.d).replace(".",",")+" mL":""].filter(Boolean).join(" ")}).join(" · ")}
+function lastAnProduct(){var T=transfers();for(var i=T.length-1;i>=0;i--){var a=(T[i].an||[]).filter(function(z){return z.p})[0];if(a)return a.p}var p="";TANKS.forEach(function(t){(peek(t.id).samples||[]).forEach(function(s){if(s.anP)p=s.anP})});return p}
 function trDesc(x){var p=[];if(x.species)p.push(x.species);if(x.qty)p.push(x.qty+" peixes");if(x.kg)p.push(kg(x.kg)+" kg");return p.join(" · ")}
 function openTransfer(fromId){
-  xform={t:Date.now(),from:fromId||"",to:"",species:fromId?(peek(fromId).species||""):"",qty:"",kg:"",outDetail:"",notes:"",srcEmpty:false,copySp:true};
+  xform={t:Date.now(),from:fromId||"",to:"",species:fromId?(peek(fromId).species||""):"",qty:"",kg:"",outDetail:"",notes:"",srcEmpty:false,copySp:true,anOn:false,an:[{l:"Tanque",p:"",d:null},{l:"Tina",p:"",d:null}]};
   renderTransferSheet();
 }
 function renderTransferSheet(){
@@ -957,6 +959,8 @@ function renderTransferSheet(){
    '<div class="formgrid"><div class="field full"><label class="lbl" for="x-sp">Espécie</label><input id="x-sp" maxlength="40" list="x-splist" placeholder="Ex.: Robalo" value="'+esc(f.species)+'"><datalist id="x-splist">'+speciesList().map(function(x){return '<option value="'+esc(x)+'">'}).join("")+'</datalist></div>'+
    '<div class="field"><label class="lbl" for="x-q">Nº de peixes</label><input id="x-q" type="number" inputmode="numeric" min="0" placeholder="Opcional" value="'+esc(f.qty)+'"></div>'+
    '<div class="field"><label class="lbl" for="x-kg">Peso total (kg)</label><input id="x-kg" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Opcional" value="'+esc(f.kg)+'"></div>'+
+   '<div class="field full"><label class="check" style="margin:2px 0"><input type="checkbox" id="x-anon"'+(f.anOn?' checked':'')+'> Foi usada anestesia</label>'+
+     (f.anOn?'<div class="smp-box" style="margin-top:6px">'+f.an.map(function(a,i){return '<div class="an-r"><b>'+(i?'Na tina':'No tanque')+'</b><input id="x-anp'+i+'" placeholder="Produto" autocomplete="off" value="'+esc(a.p||"")+'"><input id="x-and'+i+'" inputmode="decimal" placeholder="Dose" autocomplete="off" value="'+(a.d!=null?String(a.d).replace(".",","):"")+'"><small>mL</small></div>'}).join("")+'<p class="hint" style="margin:6px 0 0">Preencha só o que foi usado (tanque, tina ou os dois).</p></div>':'')+'</div>'+
    '<div class="field full"><label class="lbl" for="x-n">Notas</label><input id="x-n" maxlength="120" placeholder="Opcional (motivo, calibre…)" value="'+esc(f.notes)+'"></div></div>'+
    (f.from&&f.from!=="fora"?'<label class="check"><input type="checkbox" id="x-empty"'+(f.srcEmpty?' checked':'')+'> '+esc(BYID[f.from].label)+' ficou vazio (muda o estado para Vazio)</label>':'')+
    (toTank?'<label class="check"><input type="checkbox" id="x-copy"'+(f.copySp?' checked':'')+'> Pôr esta espécie em '+esc(BYID[toTank].label)+'</label>':'')+
@@ -964,11 +968,13 @@ function renderTransferSheet(){
   openSheet("Transferência de peixe","",body,function(){
     function read(){var tv=$("x-t").value;if(tv){var d=new Date(tv);if(!isNaN(d))f.t=d.getTime()}
       f.species=$("x-sp").value.trim();f.qty=$("x-q").value;f.kg=$("x-kg").value;f.notes=$("x-n").value;if($("x-od"))f.outDetail=$("x-od").value;
-      if($("x-empty"))f.srcEmpty=$("x-empty").checked;if($("x-copy"))f.copySp=$("x-copy").checked}
+      if($("x-empty"))f.srcEmpty=$("x-empty").checked;if($("x-copy"))f.copySp=$("x-copy").checked;
+      if($("x-anp0"))f.an.forEach(function(a,i){a.p=$("x-anp"+i).value.trim();var v=parseFloat($("x-and"+i).value.replace(",","."));a.d=isFinite(v)?v:null})}
     function valid(){return f.from&&f.to&&f.from!==f.to}
     function upd(){read();$("x-ok").disabled=!valid()}
     $("x-from").onchange=function(){read();var nf=$("x-from").value;if(f.from!==nf&&(!f.species||(BYID[f.from]&&f.species===peek(f.from).species)))f.species=BYID[nf]?peek(nf).species||"":f.species;f.from=nf;if(nf==="fora"&&f.to.indexOf("out:")===0)f.to="";renderTransferSheet()};
     $("x-to").onchange=function(){read();f.to=$("x-to").value;renderTransferSheet()};
+    $("x-anon").onchange=function(){read();f.anOn=$("x-anon").checked;if(f.anOn&&!f.an[0].p&&!f.an[1].p)f.an[0].p=lastAnProduct();renderTransferSheet();if(f.anOn&&$("x-and0"))$("x-and0").focus()};
     ["x-t","x-sp","x-q","x-kg","x-n","x-od"].forEach(function(id){if($(id))$(id).oninput=upd});
     upd();
     $("x-ok").onclick=function(){read();if(!valid())return;saveTransfer(f);closeSheet()};
@@ -977,8 +983,9 @@ function renderTransferSheet(){
 function saveTransfer(f){
   var isOut=f.to.indexOf("out:")===0,rec={id:"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:f.t,from:f.from,to:isOut?"":f.to,out:isOut?f.to.slice(4):"",outDetail:isOut?(f.outDetail||"").trim():"",
     species:f.species,qty:Math.max(0,parseInt(f.qty,10)||0),kg:Math.max(0,Math.round((parseFloat(String(f.kg).replace(",","."))||0)*10)/10),notes:(f.notes||"").trim(),createdAt:Date.now(),by:me?me.name:""};
+  var an=f.anOn?(f.an||[]).filter(function(a){return a.d!=null}).map(function(a){return {l:a.l,p:a.p||"",d:a.d}}):[];if(an.length)rec.an=an;
   transfers().push(rec);if(transfers().length>LIM.transfers)state.transfers=transfers().slice(-LIM.transfers);
-  var desc=trDesc(rec),when=rec.t<Date.now()-5*60000?" (em "+fmt(rec.t)+")":"";
+  var desc=trDesc(rec)+(rec.an?" · anestesia "+anTxt(rec.an):""),when=rec.t<Date.now()-5*60000?" (em "+fmt(rec.t)+")":"";
   if(BYID[rec.from]){var a=tankData(rec.from);logTo(a,"Transferência → "+trToLabel(rec)+(desc?" · "+desc:"")+when);a.updatedAt=Date.now();
     if(f.srcEmpty&&a.status!=="empty"){logTo(a,"Estado: "+STL[a.status]+" → Vazio");a.status="empty";a.species=""}}
   if(BYID[rec.to]){var b=tankData(rec.to);logTo(b,"Transferência ← "+trFromLabel(rec)+(desc?" · "+desc:"")+when);b.updatedAt=Date.now();
@@ -1021,7 +1028,7 @@ function viewTransfers(){
 }
 function showTransfer(id){
   var x=transfers().filter(function(r){return r.id===id})[0];if(!x)return;
-  var rows=[["Data",fmt(x.t)],["De",trFromLabel(x)],["Para",trToLabel(x)],["Espécie",x.species],["Nº de peixes",x.qty||""],["Peso",x.kg?kg(x.kg)+" kg":""],["Notas",x.notes],["Registado",fmt(x.createdAt)+(x.by?" por "+x.by:"")]].filter(function(r){return r[1]!==""&&r[1]!=null});
+  var rows=[["Data",fmt(x.t)],["De",trFromLabel(x)],["Para",trToLabel(x)],["Espécie",x.species],["Nº de peixes",x.qty||""],["Peso",x.kg?kg(x.kg)+" kg":""],["Anestesia",anTxt(x.an)],["Notas",x.notes],["Registado",fmt(x.createdAt)+(x.by?" por "+x.by:"")]].filter(function(r){return r[1]!==""&&r[1]!=null});
   openSheet("Transferência",fmt(x.t),'<table class="kv">'+rows.map(function(r){return '<tr><th>'+r[0]+'</th><td>'+esc(r[1])+'</td></tr>'}).join("")+'</table>'+
     '<div class="row" style="margin-top:14px">'+(BYID[x.from]?'<button class="btn ghost" data-go="'+x.from+'">Ver '+esc(BYID[x.from].label)+'</button>':'')+(BYID[x.to]?'<button class="btn ghost" data-go="'+x.to+'">Ver '+esc(BYID[x.to].label)+'</button>':'')+'<button class="btn ghost" id="x-del" style="margin-left:auto">Apagar</button></div>',function(m){
     m.querySelectorAll("[data-go]").forEach(function(b){b.onclick=function(){closeSheet();select(b.dataset.go)}});
