@@ -180,8 +180,10 @@ function indOf(S) { if (S.ind && S.ind.length) return S.ind.filter(x => x && (x.
 const fishTara = (S, x) => x && x.tg != null ? +x.tg || 0 : (+S.tara || 0);
 function indNet(S) { return indOf(S).map(x => { const t = fishTara(S, x); return t > 0 && x.w > 0 ? Object.assign({}, x, { w: Math.max(0, Math.round((x.w - t) * 10) / 10) }) : x; }); }
 const anList = (S) => S.an && S.an.length ? S.an.filter(a => a && (a.p || a.d != null)) : (S.anP || S.anD != null ? [{ l: "", p: S.anP || "", d: S.anD }] : []);
-const anTextT = (L) => (L || []).filter(a => a && (a.p || a.d != null)).map(a => (a.l ? a.l + ": " : "") + [a.p, a.d != null ? String(a.d).replace(".", ",") + " mL" : ""].filter(Boolean).join(" ")).join(" · ");
-const anText = (S) => anList(S).map(a => (a.l ? a.l + ": " : "") + [a.p, a.d != null ? String(a.d).replace(".", ",") + " mL" : ""].filter(Boolean).join(" ")).join(" · ");
+const nfc = (x, d) => x == null ? "" : String(Math.round(x * Math.pow(10, d)) / Math.pow(10, d)).replace(".", ",");
+const anPart = (a) => [a.p, a.ppm != null ? nfc(a.ppm, 2) + " ppm" : "", a.d != null ? nfc(a.d, 1) + " mL" : "", a.v != null ? "em " + nfc(a.v, 0) + " L" : ""].filter(Boolean).join(" ");
+const anTextT = (L) => (L || []).filter(a => a && (a.p || a.d != null || a.ppm != null)).map(a => (a.l ? a.l + ": " : "") + anPart(a)).join(" · ");
+const anText = (S) => anList(S).map(a => (a.l ? a.l + ": " : "") + anPart(a)).join(" · ");
 const taraText = (S) => S.taras && S.taras.length ? S.taras.map(t => t.n + " " + String(t.g).replace(".", ",") + " g").join(" · ") : (+S.tara ? String(S.tara).replace(".", ",") + " g" : "");
 const hasTara = (S) => indOf(S).some(x => fishTara(S, x) > 0);
 function statsOf(a) { a = a.filter(x => x > 0); if (!a.length) return null; const m = a.reduce((p, q) => p + q, 0) / a.length; return { n: a.length, mean: m, min: Math.min(...a), max: Math.max(...a), sd: a.length > 1 ? Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / (a.length - 1)) : null }; }
@@ -390,7 +392,7 @@ function sampleSheet(it, uniq) {
   const L = (l) => ({ v: l, s: 9 }), Vv = (v) => ({ v: v == null ? "" : v, s: 12 });
   const rows = [[{ v: "AMOSTRAGEM — " + it.name.toUpperCase(), s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }, { v: "", s: 4 }], [],
     [L("DATA:"), { v: serialD(s.t), s: 17 }], [L("TANQUE:"), Vv(BYID[it.id] ? BYID[it.id].label : it.id)], [L("ESPÉCIE:"), Vv(s.org || "")], [L("LOTE:"), Vv(s.lote || "")], [L("IDADE:"), Vv(s.age || "")],
-    [L("Nº DE INDIVÍDUOS NO TANQUE:"), Vv(s.nTotal != null ? s.nTotal : "")], ...(anList(s).length ? anList(s).map(x => [L("ANESTESIA" + (x.l ? " — " + x.l.toUpperCase() : "") + ":"), Vv([x.p, x.d != null ? x.d + " mL" : ""].filter(Boolean).join(" · "))]) : [[L("ANESTESIA:"), Vv("")]]), [L("TARAS DESCONTADAS:"), Vv(taraText(s))], [L("TEMPERATURA DA ÁGUA (°C):"), Vv(s.temp != null ? s.temp : "")], []];
+    [L("Nº DE INDIVÍDUOS NO TANQUE:"), Vv(s.nTotal != null ? s.nTotal : "")], ...(anList(s).length ? anList(s).map(x => [L("ANESTESIA" + (x.l ? " — " + x.l.toUpperCase() : "") + ":"), Vv(anPart(x))]) : [[L("ANESTESIA:"), Vv("")]]), [L("TARAS DESCONTADAS:"), Vv(taraText(s))], [L("TEMPERATURA DA ÁGUA (°C):"), Vv(s.temp != null ? s.temp : "")], []];
   /* tabela com fórmulas: peso líquido = balança − tara; fator K; resumo e grupos por origem calculados no Excel */
   const XL = (i) => { let q = ""; i++; while (i > 0) { const m = (i - 1) % 26; q = String.fromCharCode(65 + m) + q; i = Math.floor((i - 1) / 26); } return q; };
   const Fm = (f, v, st) => ({ f, v: v == null ? "" : v, s: st == null ? 11 : st });

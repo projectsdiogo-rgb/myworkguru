@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261223113115";
+var APP_VERSION="20261223142225";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -550,6 +550,7 @@ function renderPanel(){
     cleanBox+treatBox+spawnBox+sampleBoxHTML(id)+
     '<span class="lbl">Peixe</span><div style="margin-bottom:18px"><div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="x-from-panel">⇄ Transferir peixe</button>'+(t.group==="R"?'<button class="btn ghost" id="fi-from-panel">Ficha do peixe</button>':'')+'</div>'+(function(){var L=(d.log||[]).filter(function(l){return /^Transferência [→←]/.test(l.text)}).slice(-1)[0];return L?'<div class="meta" style="margin-top:6px">Última: '+esc(L.text.replace(/^Transferência /,""))+' · '+fmt(L.t)+'</div>':''})()+'</div>'+
     '<div class="field"><label class="lbl" for="fsp">Espécie</label><input id="fsp" maxlength="40" list="splist" placeholder="Ex.: Robalo, Dourada…" value="'+esc(d.species)+'"><datalist id="splist">'+speciesList().map(function(x){return '<option value="'+esc(x)+'">'}).join("")+'</datalist></div>'+
+    '<div class="field"><label class="lbl" for="fvol">Volume do tanque cheio <small>(L)</small></label><input id="fvol" inputmode="decimal" autocomplete="off" placeholder="Ex.: 2500" value="'+nfx(d.vol,0)+'"></div>'+
     '<div class="field"><label class="lbl" for="fc">Lote / conteúdo</label><input id="fc" maxlength="80" placeholder="Ex.: lote 2311" value="'+esc(d.content)+'"></div>'+
     '<div class="field"><label class="lbl" for="fn">Notas</label><textarea id="fn" placeholder="Observações sobre este tanque">'+esc(d.notes)+'</textarea></div>'+
     '<div class="row" style="justify-content:space-between;margin-bottom:20px"><span class="meta">Atualizado: '+fmt(d.updatedAt)+'</span><button class="btn" id="fsave" disabled>Guardar</button></div>'+
@@ -590,9 +591,9 @@ function renderPanel(){
   if($("fi-from-panel"))$("fi-from-panel").onclick=function(){captureDraft(tankData(id));openFicha(id)};
   if($("t-on"))$("t-on").onclick=function(){captureDraft(tankData(id));waterOn(id);showAlert();refreshTank(id);renderPanel();updateNavBadge()};
   if($("t-cancel"))$("t-cancel").onclick=function(){var b=$("t-cancel");if(!b.dataset.c){b.dataset.c=1;b.textContent="Confirmar cancelar";b.className="btn danger";return}captureDraft(tankData(id));cancelTreatment(id);showAlert();refreshTank(id);renderPanel();updateNavBadge()};
-  var fc=$("fc"),fn=$("fn"),fs=$("fsave"),fsp=$("fsp");
-  function mark(){dirty=(fsp.value.trim()!==(d.species||""))||(fc.value.trim()!==(d.content||""))||(fn.value!==(d.notes||""));fs.disabled=!dirty}
-  fc.oninput=mark;fn.oninput=mark;fsp.oninput=mark;
+  var fc=$("fc"),fn=$("fn"),fs=$("fsave"),fsp=$("fsp"),fvol=$("fvol");
+  function mark(){dirty=(fsp.value.trim()!==(d.species||""))||(fc.value.trim()!==(d.content||""))||(fn.value!==(d.notes||""))||(fvol.value.trim()!==nfx(d.vol,0));fs.disabled=!dirty}
+  fc.oninput=mark;fn.oninput=mark;fsp.oninput=mark;fvol.oninput=mark;
   fsp.addEventListener("keydown",function(e){if(e.key==="Enter"&&dirty)saveDraft(false)});
   fs.onclick=function(){saveDraft(false)};
   var ln=$("lognew");
@@ -601,7 +602,8 @@ function renderPanel(){
 }
 function captureDraft(td){
   if(!dirty)return;var fc=$("fc"),fn=$("fn"),fsp=$("fsp");
-  if(fsp)td.species=fsp.value.trim();if(fc)td.content=fc.value.trim();if(fn)td.notes=fn.value;dirty=false;
+  if(fsp)td.species=fsp.value.trim();if(fc)td.content=fc.value.trim();if(fn)td.notes=fn.value;
+  var fv=$("fvol");if(fv){var x=parseFloat(fv.value.replace(",","."));if(x>0&&x!==td.vol){logTo(td,"Volume do tanque: "+nfx(x,0)+" L"+(td.vol?" (era "+nfx(td.vol,0)+" L)":""));td.vol=x}else if(!fv.value.trim()&&td.vol)td.vol=null}dirty=false;
 }
 function saveDraft(silent){
   if(!$("fc")||!selected)return;var td=tankData(selected);dirty=true;captureDraft(td);td.updatedAt=Date.now();
@@ -615,7 +617,7 @@ function ppmOf(d){var m=String(d||"").replace(",",".").match(/(\d+(?:\.\d+)?)/);
 function treatQty(dose,vol){var p=ppmOf(dose),v=parseFloat(String(vol==null?"":vol).replace(",","."));return p!=null&&v>0?p*v/1000:null}
 function qtyTxt(q){return q==null?"":(q>=1000?nf(q/1000,q>=10000?1:2)+" L":nf(q,q<10?1:0)+" mL")}
 function lastTreatVol(id){var d=peek(id),A=(d.treatments||[]).concat(d.treat?[d.treat]:[]).filter(function(t){return t.vol>0}).sort(function(a,b){return b.start-a.start});return A.length?A[0].vol:null}
-function openTreatModal(ids){unlockAudio();tform={ids:ids,product:"",dose:"",vol:ids.length===1&&lastTreatVol(ids[0])||"",water:0,notes:"",other:false,more:false,start:Date.now()};renderTreatModal()}
+function openTreatModal(ids){unlockAudio();tform={ids:ids,product:"",dose:"",vol:ids.length===1&&(tankVol(ids[0])||lastTreatVol(ids[0]))||"",tv:ids.length===1?tankVol(ids[0]):null,water:0,notes:"",other:false,more:false,start:Date.now()};renderTreatModal()}
 function tPast(){return tform.start&&Date.now()-tform.start>5*60000}
 function tDone(){var w=+tform.water||0;return w>0&&tform.start+w*60000<=Date.now()}
 function closeTreatModal(){tform=null;var m=$("tmodal");if(m)m.remove()}
@@ -648,6 +650,7 @@ function renderTreatModal(){
      '<div class="field full"><label class="lbl" for="t-when">Data e hora do tratamento</label><input id="t-when" type="datetime-local" value="'+localDT(f.start||Date.now())+'" max="'+localDT(Date.now()+60000)+'"></div>'+
      '<div class="field"><label class="lbl" for="t-dose">Dose</label><input id="t-dose" maxlength="40" placeholder="Ex.: 100 ppm" value="'+esc(f.dose||"")+'"></div>'+
      '<div class="field"><label class="lbl" for="t-vol">Volume de água <small>(L'+(f.ids.length>1?', por tanque':'')+')</small></label><input id="t-vol" inputmode="decimal" autocomplete="off" placeholder="Ex.: 1000" value="'+esc(String(f.vol||"").replace(".",","))+'"></div>'+
+     (f.ids.length===1?'<div class="field full"><div class="an-g" style="grid-template-columns:1fr"><label><span>Tanque cheio ('+esc(BYID[f.ids[0]].label)+')</span><div class="u"><input id="t-tv" inputmode="decimal" autocomplete="off" placeholder="—" value="'+nfx(f.tv,0)+'"><i>L</i></div></label></div><div class="an-lv" id="t-lv"></div></div>':'')+
      '<div class="field full"><div class="tqty" id="t-qty">'+qtyHTML()+'</div></div>'+
      '<div class="field"><label class="lbl" for="t-water">Parar água (min)</label><input id="t-water" type="number" inputmode="numeric" min="0" max="1440" value="'+w+'"></div>'+
      '<div class="field full"><label class="lbl" for="t-notes">Notas</label><input id="t-notes" maxlength="120" placeholder="Opcional" value="'+esc(f.notes||"")+'"></div>'+
@@ -655,18 +658,21 @@ function renderTreatModal(){
    '<div class="row"><button class="btn purple" id="t-start" style="flex:1"'+(canStart()?'':' disabled')+'>'+startLabel()+'</button><button class="btn ghost" id="t-x">Cancelar</button></div></div>';
   if(st)m.querySelector(".tm-sheet").scrollTop=st;
   var q=$;
-  function readForm(){if(q("t-when")&&q("t-when").value){var dd=new Date(q("t-when").value);if(!isNaN(dd))tform.start=dd.getTime()}if(q("t-dose"))tform.dose=q("t-dose").value;if(q("t-vol"))tform.vol=q("t-vol").value;if(q("t-water"))tform.water=q("t-water").value;if(q("t-notes"))tform.notes=q("t-notes").value;if(q("t-name"))tform.product=q("t-name").value.trim()}
+  function readForm(){if(q("t-when")&&q("t-when").value){var dd=new Date(q("t-when").value);if(!isNaN(dd))tform.start=dd.getTime()}if(q("t-dose"))tform.dose=q("t-dose").value;if(q("t-vol"))tform.vol=q("t-vol").value;if(q("t-water"))tform.water=q("t-water").value;if(q("t-notes"))tform.notes=q("t-notes").value;if(q("t-name"))tform.product=q("t-name").value.trim();if(q("t-tv")){var x=parseFloat(q("t-tv").value.replace(",","."));tform.tv=x>0?x:null}}
+  function tlv(){var el=q("t-lv");if(!el)return;var tv=tform.tv;el.innerHTML=tv>0?'<span>Nível da água:</span>'+[[1,"Cheio"],[.75,"¾"],[.5,"½"],[.25,"¼"]].map(function(z){return '<button type="button" class="tkc" data-lv="'+z[0]+'">'+z[1]+' <small>'+nfx(tv*z[0],0)+' L</small></button>'}).join(""):'<span class="hint" style="margin:0">Escreva o volume do tanque cheio para escolher o nível da água (fica guardado no tanque).</span>';
+    el.querySelectorAll("[data-lv]").forEach(function(b){b.onclick=function(){q("t-vol").value=nfx(tv*+b.dataset.lv,0);upd()}})}
   function upd(){readForm();q("t-hint").textContent=hintText();if(q("t-qty"))q("t-qty").innerHTML=qtyHTML();var s=q("t-start");s.textContent=startLabel();s.disabled=!canStart()}
   m.querySelector(".tm-back").onclick=closeTreatModal;q("tm-x").onclick=closeTreatModal;q("t-x").onclick=closeTreatModal;
   m.querySelectorAll(".pchip[data-p]").forEach(function(b){b.onclick=function(){readForm();var p=products()[+b.dataset.p];tform.product=p.name;tform.water=p.water;tform.other=false;renderTreatModal()}});
   q("p-other").onclick=function(){readForm();tform.other=true;tform.product="";tform.water=0;renderTreatModal();setTimeout(function(){q("t-name")&&q("t-name").focus()},0)};
   ["t-dose","t-vol","t-water","t-notes","t-name","t-when"].forEach(function(x){if(q(x)){q(x).oninput=upd;q(x).onchange=upd}});
+  if(q("t-tv")){q("t-tv").oninput=function(){readForm();tlv()};tlv()}
   if(q("t-more"))q("t-more").onclick=function(){readForm();tform.more=true;renderTreatModal()};
   m.querySelectorAll("[data-tp]").forEach(function(b){b.onclick=function(){readForm();var id=b.dataset.tp,i=tform.ids.indexOf(id);if(i>=0)tform.ids.splice(i,1);else tform.ids.push(id);renderTreatModal()}});
   m.querySelectorAll("[data-all],[data-none]").forEach(function(b){b.onclick=function(){readForm();var g=b.dataset.all||b.dataset.none;
     TANKS.filter(function(t){return t.group===g}).forEach(function(t){var i=tform.ids.indexOf(t.id);if(b.dataset.all){if(i<0&&!activeTreat(t.id))tform.ids.push(t.id)}else if(i>=0)tform.ids.splice(i,1)});renderTreatModal()}});
   q("t-start").onclick=function(){readForm();if(!canStart())return;var ids=tform.ids.filter(function(i){return !activeTreat(i)});if(!ids.length){closeTreatModal();return}
-    startTreatment(ids,tform);closeTreatModal();
+    if(tform.ids.length===1&&tform.tv>0)saveTankVol(tform.ids[0],tform.tv);startTreatment(ids,tform);closeTreatModal();
     if(ui.tab==="mapa"){ids.forEach(refreshTank);renderPanel()}
     updateNavBadge()};
 }
@@ -941,11 +947,36 @@ function tankOptions(sel,withOut,outLabel){
 function localDT(t){var d=new Date(t);function p(n){return(n<10?"0":"")+n}return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())}
 function trFromLabel(x){return x.from==="fora"?"Fora do mapa":(BYID[x.from]?BYID[x.from].label:x.from)}
 function trToLabel(x){if(x.to&&BYID[x.to])return BYID[x.to].label;var r=OUTL[x.out]||{label:"Saída"};return r.label+(x.outDetail?" ("+x.outDetail+")":"")}
-function anTxt(an){return (an||[]).filter(function(a){return a&&(a.p||a.d!=null)}).map(function(a){return (a.l?a.l+": ":"")+[a.p,a.d!=null?String(a.d).replace(".",",")+" mL":""].filter(Boolean).join(" ")}).join(" · ")}
+/* ===== Anestesia com volume: tanque cheio → água deixada → ppm ⇄ mL (ppm = mL por 1000 L) ===== */
+function tankVol(id){var d=BYID[id]?peek(id):null;return d&&d.vol>0?+d.vol:null}
+function nfx(x,d){return x==null||!isFinite(x)?"":String(Math.round(x*Math.pow(10,d||1))/Math.pow(10,d||1)).replace(".",",")}
+function anRowsHTML(pref,AN,tv,ro){var dis=ro?' disabled':'';return AN.map(function(a,i){var tq=i===0;
+  return '<div class="anb"><div class="an-h"><b>'+(tq?'No tanque':'Na tina')+'</b><input id="'+pref+'p'+i+'" placeholder="Produto" autocomplete="off" value="'+esc(a.p||"")+'"'+dis+'></div>'+
+   '<div class="an-g">'+(tq?'<label><span>Tanque cheio</span><div class="u"><input id="'+pref+'tv" inputmode="decimal" autocomplete="off" placeholder="—" value="'+nfx(tv)+'"'+dis+'><i>L</i></div></label>':'')+
+   '<label><span>'+(tq?'Água deixada':'Água na tina')+'</span><div class="u"><input id="'+pref+'v'+i+'" inputmode="decimal" autocomplete="off" value="'+nfx(a.v)+'"'+dis+'><i>L</i></div></label>'+
+   '<label><span>Dose</span><div class="u"><input id="'+pref+'ppm'+i+'" inputmode="decimal" autocomplete="off" value="'+nfx(a.ppm,2)+'"'+dis+'><i>ppm</i></div></label>'+
+   '<label class="mlres"><span>Produto a usar</span><div class="u"><input id="'+pref+'d'+i+'" inputmode="decimal" autocomplete="off" value="'+nfx(a.d)+'"'+dis+'><i>mL</i></div></label></div>'+
+   (tq?'<div class="an-lv" id="'+pref+'lv"></div>':'')+'</div>'}).join("")+'<p class="hint" style="margin:6px 0 0">Escolha os ppm e a app dá os mL a usar (ou escreva os mL e a app dá os ppm). 1 ppm = 1 mL por 1000 L.</p>'}
+function anBind(pref,AN){var last=[null,null];
+  function num(id){var e=$(id);if(!e)return null;var x=parseFloat(String(e.value).replace(",","."));return isFinite(x)?x:null}
+  function calc(i){var v=num(pref+"v"+i),pp=num(pref+"ppm"+i),d=num(pref+"d"+i);if(!(v>0))return;
+    if(last[i]==="d"&&d!=null)$(pref+"ppm"+i).value=nfx(d*1000/v,2);else if(pp!=null)$(pref+"d"+i).value=nfx(pp*v/1000);else if(d!=null)$(pref+"ppm"+i).value=nfx(d*1000/v,2)}
+  function lv(){var el=$(pref+"lv"),tv=num(pref+"tv");if(!el)return;el.innerHTML=tv>0?'<span>Nível:</span>'+[[1,"Cheio"],[.75,"¾"],[.5,"½"],[.25,"¼"]].map(function(q){return '<button type="button" class="tkc" data-lv="'+q[0]+'">'+q[1]+' <small>'+nfx(tv*q[0],0)+' L</small></button>'}).join(""):'<span class="hint" style="margin:0">Escreva o volume do tanque cheio para escolher o nível (fica guardado no tanque).</span>';
+    el.querySelectorAll("[data-lv]").forEach(function(b){b.onclick=function(){$(pref+"v0").value=nfx(tv*+b.dataset.lv,0);calc(0)}})}
+  [0,1].forEach(function(i){if(!$(pref+"v"+i))return;
+    $(pref+"ppm"+i).addEventListener("input",function(){last[i]="ppm";calc(i)});
+    $(pref+"d"+i).addEventListener("input",function(){last[i]="d";calc(i)});
+    $(pref+"v"+i).addEventListener("input",function(){calc(i)})});
+  if($(pref+"tv")){$(pref+"tv").addEventListener("input",lv);lv()}
+  return {read:function(){return {tv:num(pref+"tv"),an:[0,1].map(function(i){return {l:i?"Tina":"Tanque",p:($(pref+"p"+i).value||"").trim(),v:num(pref+"v"+i),ppm:num(pref+"ppm"+i),d:num(pref+"d"+i)}})}}}}
+function anClean(L){var P=(L[0]&&L[0].p)||"";return L.filter(function(a){return a.d!=null||a.ppm!=null}).map(function(a){var o={l:a.l,p:a.p||P};if(a.d!=null)o.d=a.d;if(a.ppm!=null)o.ppm=a.ppm;if(a.v!=null)o.v=a.v;return o})}
+function saveTankVol(id,tv){if(!BYID[id]||!(tv>0))return;var t=tankData(id);if(t.vol===tv)return;logTo(t,"Volume do tanque: "+nfx(tv,0)+" L"+(t.vol?" (era "+nfx(t.vol,0)+" L)":""));t.vol=tv;t.updatedAt=Date.now()}
+function anOne(a){return (a.l?a.l+": ":"")+[a.p,a.ppm!=null?nfx(a.ppm,2)+" ppm":"",a.d!=null?nfx(a.d)+" mL":"",a.v!=null?"em "+nfx(a.v,0)+" L":""].filter(Boolean).join(" ")}
+function anTxt(an){return (an||[]).filter(function(a){return a&&(a.p||a.d!=null||a.ppm!=null)}).map(anOne).join(" · ")}
 function lastAnProduct(){var T=transfers();for(var i=T.length-1;i>=0;i--){var a=(T[i].an||[]).filter(function(z){return z.p})[0];if(a)return a.p}var p="";TANKS.forEach(function(t){(peek(t.id).samples||[]).forEach(function(s){if(s.anP)p=s.anP})});return p}
 function trDesc(x){var p=[];if(x.species)p.push(x.species);if(x.qty)p.push(x.qty+" peixes");if(x.kg)p.push(kg(x.kg)+" kg");return p.join(" · ")}
 function openTransfer(fromId){
-  xform={t:Date.now(),from:fromId||"",to:"",species:fromId?(peek(fromId).species||""):"",qty:"",kg:"",outDetail:"",notes:"",srcEmpty:false,copySp:true,anOn:false,an:[{l:"Tanque",p:"",d:null},{l:"Tina",p:"",d:null}]};
+  xform={t:Date.now(),from:fromId||"",to:"",species:fromId?(peek(fromId).species||""):"",qty:"",kg:"",outDetail:"",notes:"",srcEmpty:false,copySp:true,anOn:false,an:[{l:"Tanque",p:"",d:null},{l:"Tina",p:"",d:null}],tv:null};
   renderTransferSheet();
 }
 function renderTransferSheet(){
@@ -960,7 +991,7 @@ function renderTransferSheet(){
    '<div class="field"><label class="lbl" for="x-q">Nº de peixes</label><input id="x-q" type="number" inputmode="numeric" min="0" placeholder="Opcional" value="'+esc(f.qty)+'"></div>'+
    '<div class="field"><label class="lbl" for="x-kg">Peso total (kg)</label><input id="x-kg" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Opcional" value="'+esc(f.kg)+'"></div>'+
    '<div class="field full"><label class="check" style="margin:2px 0"><input type="checkbox" id="x-anon"'+(f.anOn?' checked':'')+'> Foi usada anestesia</label>'+
-     (f.anOn?'<div class="smp-box" style="margin-top:6px">'+f.an.map(function(a,i){return '<div class="an-r"><b>'+(i?'Na tina':'No tanque')+'</b><input id="x-anp'+i+'" placeholder="Produto" autocomplete="off" value="'+esc(a.p||"")+'"><input id="x-and'+i+'" inputmode="decimal" placeholder="Dose" autocomplete="off" value="'+(a.d!=null?String(a.d).replace(".",","):"")+'"><small>mL</small></div>'}).join("")+'<p class="hint" style="margin:6px 0 0">Preencha só o que foi usado (tanque, tina ou os dois).</p></div>':'')+'</div>'+
+     (f.anOn?'<div class="smp-box" style="margin-top:6px">'+anRowsHTML("x-an",f.an,f.tv!=null?f.tv:tankVol(f.from))+'</div>':'')+'</div>'+
    '<div class="field full"><label class="lbl" for="x-n">Notas</label><input id="x-n" maxlength="120" placeholder="Opcional (motivo, calibre…)" value="'+esc(f.notes)+'"></div></div>'+
    (f.from&&f.from!=="fora"?'<label class="check"><input type="checkbox" id="x-empty"'+(f.srcEmpty?' checked':'')+'> '+esc(BYID[f.from].label)+' ficou vazio (muda o estado para Vazio)</label>':'')+
    (toTank?'<label class="check"><input type="checkbox" id="x-copy"'+(f.copySp?' checked':'')+'> Pôr esta espécie em '+esc(BYID[toTank].label)+'</label>':'')+
@@ -969,12 +1000,13 @@ function renderTransferSheet(){
     function read(){var tv=$("x-t").value;if(tv){var d=new Date(tv);if(!isNaN(d))f.t=d.getTime()}
       f.species=$("x-sp").value.trim();f.qty=$("x-q").value;f.kg=$("x-kg").value;f.notes=$("x-n").value;if($("x-od"))f.outDetail=$("x-od").value;
       if($("x-empty"))f.srcEmpty=$("x-empty").checked;if($("x-copy"))f.copySp=$("x-copy").checked;
-      if($("x-anp0"))f.an.forEach(function(a,i){a.p=$("x-anp"+i).value.trim();var v=parseFloat($("x-and"+i).value.replace(",","."));a.d=isFinite(v)?v:null})}
+      if(XAN){var r=XAN.read();f.an=r.an;f.tv=r.tv}}
+    var XAN=$("x-anp0")?anBind("x-an",f.an):null;
     function valid(){return f.from&&f.to&&f.from!==f.to}
     function upd(){read();$("x-ok").disabled=!valid()}
     $("x-from").onchange=function(){read();var nf=$("x-from").value;if(f.from!==nf&&(!f.species||(BYID[f.from]&&f.species===peek(f.from).species)))f.species=BYID[nf]?peek(nf).species||"":f.species;f.from=nf;if(nf==="fora"&&f.to.indexOf("out:")===0)f.to="";renderTransferSheet()};
     $("x-to").onchange=function(){read();f.to=$("x-to").value;renderTransferSheet()};
-    $("x-anon").onchange=function(){read();f.anOn=$("x-anon").checked;if(f.anOn&&!f.an[0].p&&!f.an[1].p)f.an[0].p=lastAnProduct();renderTransferSheet();if(f.anOn&&$("x-and0"))$("x-and0").focus()};
+    $("x-anon").onchange=function(){read();f.anOn=$("x-anon").checked;if(f.anOn&&!f.an[0].p&&!f.an[1].p)f.an[0].p=lastAnProduct();renderTransferSheet();if(f.anOn&&$("x-anv0"))$("x-anv0").focus()};
     ["x-t","x-sp","x-q","x-kg","x-n","x-od"].forEach(function(id){if($(id))$(id).oninput=upd});
     upd();
     $("x-ok").onclick=function(){read();if(!valid())return;saveTransfer(f);closeSheet()};
@@ -983,7 +1015,7 @@ function renderTransferSheet(){
 function saveTransfer(f){
   var isOut=f.to.indexOf("out:")===0,rec={id:"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:f.t,from:f.from,to:isOut?"":f.to,out:isOut?f.to.slice(4):"",outDetail:isOut?(f.outDetail||"").trim():"",
     species:f.species,qty:Math.max(0,parseInt(f.qty,10)||0),kg:Math.max(0,Math.round((parseFloat(String(f.kg).replace(",","."))||0)*10)/10),notes:(f.notes||"").trim(),createdAt:Date.now(),by:me?me.name:""};
-  var an=f.anOn?(f.an||[]).filter(function(a){return a.d!=null}).map(function(a){return {l:a.l,p:a.p||"",d:a.d}}):[];if(an.length)rec.an=an;
+  var an=f.anOn?anClean(f.an||[]):[];if(an.length)rec.an=an;if(f.anOn&&f.tv>0)saveTankVol(f.from,f.tv);
   transfers().push(rec);if(transfers().length>LIM.transfers)state.transfers=transfers().slice(-LIM.transfers);
   var desc=trDesc(rec)+(rec.an?" · anestesia "+anTxt(rec.an):""),when=rec.t<Date.now()-5*60000?" (em "+fmt(rec.t)+")":"";
   if(BYID[rec.from]){var a=tankData(rec.from);logTo(a,"Transferência → "+trToLabel(rec)+(desc?" · "+desc:"")+when);a.updatedAt=Date.now();
@@ -1317,7 +1349,7 @@ function fishTara(S,x){return x&&x.tg!=null?+x.tg||0:(+S.tara||0)}
 function indNet(S){return indOf(S).map(function(x){var t=fishTara(S,x);return t>0&&x.w>0?Object.assign({},x,{w:Math.max(0,Math.round((x.w-t)*10)/10)}):x})}
 /* anestesia: pode ser no tanque e/ou numa tina */
 function anList(S){if(S.an&&S.an.length)return S.an.filter(function(a){return a&&(a.p||a.d!=null)});return S.anP||S.anD!=null?[{l:"",p:S.anP||"",d:S.anD}]:[]}
-function anText(S){return anList(S).map(function(a){return (a.l?a.l+": ":"")+[a.p,a.d!=null?String(a.d).replace(".",",")+" mL":""].filter(Boolean).join(" ")}).join(" · ")}
+function anText(S){return anList(S).map(anOne).join(" · ")}
 function byOrigin(S){var I=indNet(S),G=[],M={};I.forEach(function(x,i){var k=x.orig||"";if(!M[k]){M[k]={orig:k,n:0,nos:[],w:[],fl:[],tl:[]};G.push(M[k])}var g=M[k];g.n++;g.nos.push(i+1);if(x.w>0)g.w.push(x.w);if(x.fl>0)g.fl.push(x.fl);if(x.tl>0)g.tl.push(x.tl)});
   function avg(a){return a.length?a.reduce(function(p,q){return p+q},0)/a.length:null}
   return G.map(function(g){var a=g.nos[0],b=g.nos[g.nos.length-1];return {orig:g.orig,n:g.n,range:a===b?String(a):a+"–"+b,w:avg(g.w),fl:avg(g.fl),tl:avg(g.tl)}})}
@@ -1375,7 +1407,7 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
   /* taras: lista com nome e peso; amostragens antigas (tara única) passam a uma tara "Tara" */
   var TARAS=(S.taras||[]).map(function(t){return {n:t.n,g:t.g}});if(!TARAS.length&&+S.tara>0)TARAS=[{n:"Tara",g:+S.tara}];
   var IND=indOf(S).map(function(x){var ta=x.ta!=null?x.ta:(x.tg==null&&+S.tara>0?"Tara":"");return {w:x.w,fl:x.fl,tl:x.tl,obs:x.obs||"",orig:x.orig||"",dest:x.dest||"",no:x.no,ta:ta}});
-  var AN=[{l:"Tanque",p:"",d:null},{l:"Tina",p:"",d:null}];(S.an&&S.an.length?S.an:(S.anP||S.anD!=null?[{l:"Tanque",p:S.anP||"",d:S.anD}]:[])).forEach(function(a){var k=/tina/i.test(a.l||"")?1:0;AN[k]={l:AN[k].l,p:a.p||"",d:a.d}});
+  var AN=[{l:"Tanque",p:"",d:null},{l:"Tina",p:"",d:null}];(S.an&&S.an.length?S.an:(S.anP||S.anD!=null?[{l:"Tanque",p:S.anP||"",d:S.anD}]:[])).forEach(function(a){var k=/tina/i.test(a.l||"")?1:0;AN[k]={l:AN[k].l,p:a.p||"",d:a.d,ppm:a.ppm,v:a.v}});
   var TKOPTS='<datalist id="tk-dl">'+TANKS.slice().sort(byGroup).map(function(t){return '<option value="'+t.id+'">'}).join("")+'</datalist>';
   function v(x){return x==null?"":String(x).replace(".",",")}
   function T(idr,label,big){return '<div class="smp-k'+(big?' big':'')+'"><small>'+label+'</small><b id="'+idr+'">—</b></div>'}
@@ -1387,7 +1419,7 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
     '<div class="lbl" style="margin-top:12px">'+(isImta?'Organismo':'Espécie')+'</div><div class="smp-orgs" id="s-orgs">'+allOrgs.map(function(o){return '<button type="button" class="tkc'+(o===S.org?' on':'')+'" data-org="'+esc(o)+'">'+esc(o)+'</button>'}).join("")+
       '<input id="s-org" maxlength="40" placeholder="Outro…" value="'+(allOrgs.indexOf(S.org)<0?esc(S.org||""):"")+'"></div>'+
     '<div class="formgrid smp-meta">'+F("s-lote","Lote",S.lote,"","","")+F("s-age","Idade",S.age,"Ex.: 2 anos","","")+F("s-nt","Nº no tanque",S.nTotal,"","numeric","")+F("s-dead","Mortos",S.dead,"desde a anterior","numeric","")+'</div>'+
-    '<div class="smp-box"><div class="lbl">Anestesia</div>'+AN.map(function(a,i){return '<div class="an-r"><b>'+(i?'Na tina':'No tanque')+'</b><input id="s-anp'+i+'" placeholder="Produto" autocomplete="off" value="'+esc(a.p||"")+'"><input id="s-and'+i+'" inputmode="decimal" placeholder="Dose (mL)" autocomplete="off" value="'+esc(v(a.d))+'"><small>mL</small></div>'}).join("")+
+    '<div class="smp-box"><div class="lbl">Anestesia</div>'+anRowsHTML("s-an",AN,tankVol(id),readOnly)+
       '<div class="formgrid" style="margin-top:6px">'+F("s-temp","Temp. água (°C)",S.temp,"Ex.: 24,5","decimal","")+'</div></div>'+
     '<div class="smp-box"><div class="lbl">Taras <small>— a descontar do peso (toalha, manga, chalavar…)</small></div><div id="s-taras"></div>'+(readOnly?'':'<button type="button" class="btn ghost sm" id="s-tadd">+ Tara</button>')+'<div id="s-trng"></div><p class="hint" id="s-tarah" style="margin:6px 0 0">Escreva os pesos como saem na balança e escolha em cada peixe a tara usada.</p></div>'+
     '<div class="lbl" style="margin-top:14px;display:flex;justify-content:space-between;align-items:baseline">Indivíduos <small id="s-indn" style="text-transform:none;letter-spacing:0"></small></div>'+
@@ -1478,7 +1510,7 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
       if(md==="one"){IND=IND.filter(filled);cur=IND.length;IND.push({obs:""})}else{IND=IND.filter(filled)}
       MODE=md;m.querySelectorAll("[data-im]").forEach(function(b){b.classList.toggle("on",b.dataset.im===md)});(md==="one"?renderOne:renderTable)();show()}
     m.querySelectorAll("[data-im]").forEach(function(b){b.onclick=function(){setMode(b.dataset.im)}});
-    renderTaras();drawRng();
+    renderTaras();drawRng();var ANB=anBind("s-an",AN);
     $("s-taras").addEventListener("input",function(e){var t=e.target;if(t.dataset.tn!=null){var i=+t.dataset.tn,old=TARAS[i].n;TARAS[i].n=t.value.trim();IND.forEach(function(x){if(old&&x.ta===old)x.ta=TARAS[i].n})}else if(t.dataset.tg!=null)TARAS[+t.dataset.tg].g=pnum(t.value);taraChanged()});
     $("s-taras").addEventListener("click",function(e){var b=e.target.closest("[data-tx]");if(!b)return;var i=+b.dataset.tx,n=TARAS[i].n;TARAS.splice(i,1);IND.forEach(function(x){if(x.ta===n)x.ta=""});renderTaras();taraChanged()});
     if($("s-tadd"))$("s-tadd").onclick=function(){var names=["Toalha","Manga","Chalavar","Balde"],used=TARAS.map(function(t){return t.n}),nm=names.filter(function(n){return used.indexOf(n)<0})[0]||"";TARAS.push({n:nm,g:null});renderTaras();var el=$("s-taras").querySelector('[data-tg="'+(TARAS.length-1)+'"]');if(el)el.focus();taraChanged()};
@@ -1489,7 +1521,7 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
       S.ind=I;S.w=I.map(function(x){return x.w}).filter(function(x){return x>0});
       S.batchG=num("s-bg");S.batchN=num("s-bn");S.nTotal=num("s-nt");S.dead=num("s-dead");S.obs=$("s-obs").value.trim();
       S.lote=$("s-lote").value.trim()||null;S.age=$("s-age").value.trim()||null;S.temp=num("s-temp");
-      S.an=[0,1].map(function(i){return {l:i?"Tina":"Tanque",p:$("s-anp"+i).value.trim(),d:num("s-and"+i)}}).filter(function(a){return a.p||a.d!=null});var a0=S.an[0]||{};S.anP=a0.p||null;S.anD=a0.d!=null?a0.d:null;
+      var AR=ANB.read();S.an=anClean(AR.an);S.anTv=AR.tv;var a0=S.an[0]||{};S.anP=a0.p||null;S.anD=a0.d!=null?a0.d:null;
       S.taras=TARAS.filter(function(t){return t.n&&t.g>0}).map(function(t){return {n:t.n,g:t.g}});S.tara=null}
     function show(){read();var p=prevSample(id,S),c=sampleCalc(S,p),n=S.org?sampleNo(id,S):0;function set(i,t,cls){var e=$(i);if(e){e.textContent=t;e.className=cls||""}}
       set("s-name",S.org?sampleName(n):(isImta?"Escolha o organismo":"Escolha a espécie"));$("s-sub").textContent=S.org?" · "+S.org+(p?" · anterior: "+fdShort(p.t):""):"";
@@ -1516,6 +1548,7 @@ function openSample(id,sid){try{ensureColl("transfers")}catch(e){}
       var bad=(S.ind||[]).filter(function(x){return x.dest&&!BYID[x.dest]}).map(function(x){return x.dest});if(bad.length){toast("Destino desconhecido: "+bad.filter(function(v,i,a){return a.indexOf(v)===i}).join(", "));return}
       var sp=$("s-split")&&$("s-split").checked,go=sp?(S.ind||[]).filter(function(x){return x.dest}):[],gd={};go.forEach(function(x){(gd[x.dest]=gd[x.dest]||[]).push(x)});
       syncXfer(sp?gd:{});
+      if(S.anTv>0)saveTankVol(id,S.anTv);delete S.anTv;
       S.by=me?me.name:"";S.upd=Date.now();var t2=tankData(id),A=(t2.samples||[]).filter(function(x){return x.id!==S.id});A.push(clean(S));A.sort(function(a,b){return a.t-b.t});t2.samples=A.slice(-200);t2.updatedAt=Date.now();
       var n=sampleNo(id,S),c=sampleCalc(S,prevSample(id,S));if(isNew)logTo(t2,sampleName(n)+" de "+S.org+" ("+fdShort(S.t)+")"+(c.mean!=null?": peso médio "+nf1(c.mean)+" g":"")+(c.n?", n="+c.n:""));
       sampleToFicha(id,S,c);
