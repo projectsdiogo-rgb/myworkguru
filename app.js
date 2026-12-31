@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261231153749";
+var APP_VERSION="20261231154731";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -2236,8 +2236,8 @@ function scanPrompt(){
    "Alimentos possíveis (usa exatamente estes nomes quando corresponderem): "+F+".\n"+
    "A folha pode ser de um só dia (uma linha por tanque) ou de um só tanque ao longo do mês (uma linha por dia, com o tanque e o mês no cabeçalho). Neste segundo caso devolve uma linha por dia preenchido, com o tanque do cabeçalho e o campo \"data\" dessa linha (AAAA-MM-DD, usando o mês e o ano do cabeçalho); ignora dias sem valores e colunas calculadas.\n"+
    "Na coluna da alimentação pode aparecer escrito um número de 'bolas' (ex.: '2 bolas', '4 bol.', '3B'): é a ração "+bolaFood()+" (semi-húmida). Nesse caso devolve {\"nome\":\""+bolaFood()+"\",\"bolas\":N} em vez de gramas — a app converte (1 bola = 12,5 g).\n"+
-   "OBSERVAÇÕES: tudo o que estiver escrito e não seja um valor de O2/saturação/temperatura nem uma quantidade de um alimento da lista vai para observações, com as palavras da folha. Ex.: '80 + enriquecimento' na alimentação → alimento 80 g e \"obs_alimento\":\"enriquecimento\"; 'não comeu', 'sobrou ração', 'peixe agitado', 'água turva' também. Tudo o que estiver na zona da ALIMENTAÇÃO (nomes de rações, gramas, calibres como '17mm', marcas como 'Delícias do Mar') é alimentação: se tiver quantidade e corresponder a um alimento da lista, vai em \"alimento\" (ex.: '300g (17mm)' → alimento de 17 mm, 300 g); se não, vai em \"obs_alimento\" — NUNCA em \"obs\". \"obs\" é só para notas escritas explicitamente sobre os parâmetros ou o estado do tanque (ex.: 'água turva', 'sonda avariada'). Visto, ✓, x, traços e rabiscos não são observações: ignora-os. Na dúvida, deixa \"obs\" vazio. Não ponhas em observações o que já foi lido como valor.\n"+
-   "Regras: lê apenas o que está escrito; não inventes valores; vírgula decimal = ponto; se um número estiver ilegível ou ambíguo, devolve o teu melhor palpite e põe o nome do campo em \"duvida\". Se a folha tiver data, devolve-a em AAAA-MM-DD.\n"+
+   "ALIMENTAÇÃO: TODA a quantidade de comida (número com ou sem 'g', bolas, calibre, nome de ração, peixe ou marisco) vai SEMPRE em \"alimento\" — usa o nome da lista que mais se parecer (ex.: '7mm' ou '7 SH' → 7mmSH Sparos, '22' → 22mm Sparus, 'lula'/'pota' → Pota) e, se não houver nenhum parecido, o nome como está escrito. Se só houver um número sem nome, usa o alimento da coluna/cabeçalho dessa folha. Nunca ponhas rações ou quantidades nas observações.\n"+
+   "OBSERVAÇÕES (raras): \"obs_alimento\" só para palavras SEM quantidade de comida que não sejam ração, ex.: '80 + enriquecimento' → alimento 80 g e obs_alimento 'enriquecimento'; 'não comeu', 'sobrou ração', 'comeu pouco'. \"obs\" só para notas escritas sobre os parâmetros ou o tanque (ex.: 'água turva', 'sonda avariada'). Vistos, ✓, x, traços e rabiscos ignora. Na dúvida, não ponhas observação.\n"+   "Regras: lê apenas o que está escrito; não inventes valores; vírgula decimal = ponto; se um número estiver ilegível ou ambíguo, devolve o teu melhor palpite e põe o nome do campo em \"duvida\". Se a folha tiver data, devolve-a em AAAA-MM-DD.\n"+
    "Responde só com JSON neste formato:\n"+
    "{\"data\":\"AAAA-MM-DD ou null\",\"linhas\":[{\"tanque\":\"R1\",\"data\":\"AAAA-MM-DD (só se cada linha for um dia)\",\"o2\":5.7,\"sat\":75.5,\"temp\":18.9,\"alimento\":[{\"nome\":\"7mmSH Sparos\",\"g\":800}],\"obs_alimento\":\"enriquecimento\",\"obs\":null,\"duvida\":[\"o2\"]}]}";
 }
@@ -2352,7 +2352,13 @@ function showScanReview(j,url){
     ["o2","sat","temp"].forEach(function(k){var v=numOr(l[k]);if(v!=null)r[k]=v});
     (l.alimento||l.food||[]).forEach(function(a){var nb=numOr(a.bolas),g=nb!=null?Math.round(nb*BOLA_G*10)/10:numOr(a.g),n=nb!=null?bolaFood():normFood(a.nome||a.name);if(nb!=null&&g){r.bolas=r.bolas||{};r.bolas[n]=(r.bolas[n]||0)+nb}if(n&&g)r.al[n]=(r.al[n]||0)+g});
     function addO(k,x){x=String(x||"").trim();if(!x||/^null$/i.test(x))return;r[k]=r[k]?(r[k].indexOf(x)<0?r[k]+"; "+x:r[k]):x}
-    addO("obsA",l.obs_alimento||l.obsAlimento);addO("obsR",l.obs);
+    /* segurança: quantidades de ração que vieram nas observações voltam para a alimentação */
+    function rescue(x){var keep=[];String(x||"").split(/\s*(?:;|\+|,(?!\d)|\be\b)\s*/).forEach(function(part){var q=part.trim();if(!q)return;
+      var m=q.match(/(\d+(?:[.,]\d+)?)\s*(g|gr|gramas|kg|bolas?|bol\.?|b)?\b/i);var nm=q.replace(/(\d+(?:[.,]\d+)?)\s*(g|gr|gramas|kg|bolas?|bol\.?)?\b/ig,"").replace(/[()]/g," ").trim();
+      if(m){var v=parseFloat(m[1].replace(",",".")),u=(m[2]||"").toLowerCase(),f=nm?normFood(nm):"";if(/^b/.test(u)){f=bolaFood();v=Math.round(v*BOLA_G*10)/10}else if(u==="kg")v=v*1000;
+        if(f&&foodsList().indexOf(f)>=0&&v>0){r.al[f]=(r.al[f]||0)+v;return}}
+      keep.push(q)});return keep.join("; ")}
+    addO("obsA",rescue(l.obs_alimento||l.obsAlimento));addO("obsR",rescue(l.obs));
     (l.duvida||l.doubt||[]).forEach(function(k){r.dv[k]=1});rows[key]=r});
   var ids=Object.keys(rows).sort(function(a,b){var x=rows[a],y=rows[b];return (x.d<y.d?-1:x.d>y.d?1:0)||byGroup(BYID[x.id],BYID[y.id])});
   var multi=ids.some(function(k){return rows[k].d});
