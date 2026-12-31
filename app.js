@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261231144513";
+var APP_VERSION="20261231145502";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -2377,9 +2377,10 @@ function showScanReview(j,url){
       m.querySelectorAll(".sc-row").forEach(function(row){var id=row.dataset.ot,dk=row.dataset.day||day2,upd=U[dk]||(U[dk]={d:dk,_mod:t,r:{},al:{}}),rec={},any=false;
         row.querySelectorAll("[data-k]").forEach(function(el){var x=readNum(el);rec[el.dataset.k]=x;if(x!=null)any=true});
         var oR=(row.querySelector('[data-o="r"]').value||"").trim(),oA=(row.querySelector('[data-o="al"]').value||"").trim();
-        if(any||oR){upd.r[id]={o2:rec.o2,sat:rec.sat,temp:rec.temp,sp:peek(id).species||"",t:t,by:by+" (folha)"};if(oR)upd.r[id].obs=oR;if(any)nO++}
+        /* só grava os campos lidos: uma folha só de alimentação não apaga os parâmetros já registados (e vice-versa) */
+        if(any||oR){var rr={sp:peek(id).species||"",t:t,by:by+" (folha)"};["o2","sat","temp"].forEach(function(k){if(rec[k]!=null)rr[k]=rec[k]});if(oR)rr.obs=oR;upd.r[id]=rr;if(any)nO++}
         var items={},anyA=false;row.querySelectorAll("[data-f]").forEach(function(el){var g=readNum(el);if(g!=null&&g>0){items[el.dataset.f]=Math.round(g*10)/10;anyA=true}});
-        if(anyA||oA){upd.al[id]={items:items,t:t,by:by+" (folha)"};if(oA)upd.al[id].obs=oA;}if(anyA){nA++;Object.keys(items).forEach(function(f){setLastFood(id,f)})}
+        if(anyA||oA){upd.al[id]={t:t,by:by+" (folha)"};if(anyA)upd.al[id].items=items;if(oA)upd.al[id].obs=oA;}if(anyA){nA++;Object.keys(items).forEach(function(f){setLastFood(id,f)})}
       });
       if(!nO&&!nA){toast("Não há valores para gravar");return}
       var B=FB.writeBatch(FB.db),days=Object.keys(U).sort();days.forEach(function(dk){var u=U[dk];if(!Object.keys(u.r).length)delete u.r;if(!Object.keys(u.al).length)delete u.al;B.set(FB.doc(FB.db,"diario/"+dk),u,{merge:true})});try{days.forEach(function(dk){fichaLive(dk,U[dk].r,U[dk].al)})}catch(e){}
