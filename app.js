@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261231145502";
+var APP_VERSION="20261231145924";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -2236,7 +2236,7 @@ function scanPrompt(){
    "Alimentos possíveis (usa exatamente estes nomes quando corresponderem): "+F+".\n"+
    "A folha pode ser de um só dia (uma linha por tanque) ou de um só tanque ao longo do mês (uma linha por dia, com o tanque e o mês no cabeçalho). Neste segundo caso devolve uma linha por dia preenchido, com o tanque do cabeçalho e o campo \"data\" dessa linha (AAAA-MM-DD, usando o mês e o ano do cabeçalho); ignora dias sem valores e colunas calculadas.\n"+
    "Na coluna da alimentação pode aparecer escrito um número de 'bolas' (ex.: '2 bolas', '4 bol.', '3B'): é a ração "+bolaFood()+" (semi-húmida). Nesse caso devolve {\"nome\":\""+bolaFood()+"\",\"bolas\":N} em vez de gramas — a app converte (1 bola = 12,5 g).\n"+
-   "OBSERVAÇÕES: tudo o que estiver escrito e não seja um valor de O2/saturação/temperatura nem uma quantidade de um alimento da lista vai para observações, com as palavras da folha. Ex.: '80 + enriquecimento' na alimentação → alimento 80 g e \"obs_alimento\":\"enriquecimento\"; 'não comeu', 'sobrou ração', 'peixe agitado', 'água turva' também. Notas sobre os parâmetros ou o tanque vão em \"obs\". Não ponhas em observações o que já foi lido como valor.\n"+
+   "OBSERVAÇÕES: tudo o que estiver escrito e não seja um valor de O2/saturação/temperatura nem uma quantidade de um alimento da lista vai para observações, com as palavras da folha. Ex.: '80 + enriquecimento' na alimentação → alimento 80 g e \"obs_alimento\":\"enriquecimento\"; 'não comeu', 'sobrou ração', 'peixe agitado', 'água turva' também. Tudo o que estiver na zona da ALIMENTAÇÃO (nomes de rações, gramas, calibres como '17mm', marcas como 'Delícias do Mar') é alimentação: se tiver quantidade e corresponder a um alimento da lista, vai em \"alimento\" (ex.: '300g (17mm)' → alimento de 17 mm, 300 g); se não, vai em \"obs_alimento\" — NUNCA em \"obs\". \"obs\" é só para notas escritas explicitamente sobre os parâmetros ou o estado do tanque (ex.: 'água turva', 'sonda avariada'). Visto, ✓, x, traços e rabiscos não são observações: ignora-os. Na dúvida, deixa \"obs\" vazio. Não ponhas em observações o que já foi lido como valor.\n"+
    "Regras: lê apenas o que está escrito; não inventes valores; vírgula decimal = ponto; se um número estiver ilegível ou ambíguo, devolve o teu melhor palpite e põe o nome do campo em \"duvida\". Se a folha tiver data, devolve-a em AAAA-MM-DD.\n"+
    "Responde só com JSON neste formato:\n"+
    "{\"data\":\"AAAA-MM-DD ou null\",\"linhas\":[{\"tanque\":\"R1\",\"data\":\"AAAA-MM-DD (só se cada linha for um dia)\",\"o2\":5.7,\"sat\":75.5,\"temp\":18.9,\"alimento\":[{\"nome\":\"7mmSH Sparos\",\"g\":800}],\"obs_alimento\":\"enriquecimento\",\"obs\":null,\"duvida\":[\"o2\"]}]}";
