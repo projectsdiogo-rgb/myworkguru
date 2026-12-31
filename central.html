@@ -273,9 +273,9 @@ function diaryDays() { return Object.values(S.diario).filter(d => d.d >= UI.from
 const dayTs = (k) => new Date(k + "T12:00:00").getTime();
 
 function data_oxigenio() {
-  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("o2", "O₂ (mg/L)", { num: 2 }), C("sat", "Saturação (%)", { num: 1 }), C("temp", "Temperatura (°C)", { num: 1 }), C("hora", "Hora"), C("by", "Registado por")];
+  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("o2", "O₂ (mg/L)", { num: 2 }), C("sat", "Saturação (%)", { num: 1 }), C("temp", "Temperatura (°C)", { num: 1 }), C("obs", "Observações", { wrap: 1 }), C("hora", "Hora"), C("by", "Registado por")];
   const rows = [];
-  diaryDays().forEach(d => Object.keys(d.r || {}).forEach(id => { const r = d.r[id]; if (!oxyHas(r) || !tankOk(id)) return; rows.push({ t: dayTs(d.d), tank: id, sp: r.sp || sp(id), o2: r.o2, sat: r.sat, temp: r.temp, hora: fT(r.t), by: r.by || "", _low: (r.o2 != null && r.o2 < 5) || (r.sat != null && r.sat < 70) }); }));
+  diaryDays().forEach(d => Object.keys(d.r || {}).forEach(id => { const r = d.r[id]; if (!r || !(oxyHas(r) || r.obs) || !tankOk(id)) return; rows.push({ t: dayTs(d.d), tank: id, sp: r.sp || sp(id), o2: r.o2, sat: r.sat, temp: r.temp, obs: r.obs || "", hora: fT(r.t), by: r.by || "", _low: (r.o2 != null && r.o2 < 5) || (r.sat != null && r.sat < 70) }); }));
   return { cols, rows };
 }
 /* ================= Análise de parâmetros (O₂, saturação, temperatura) com gráficos ================= */
@@ -329,9 +329,9 @@ function viewParamAnalysis() {
   return kpis + overview + det + `<div class="panel"><div class="panel-h"><h2>Por tanque</h2><div class="tools"><span class="lg"><i style="background:${PARAM.o2.c}"></i>O₂ mg/L <i style="background:${PARAM.temp.c}"></i>Temperatura °C <i class="dash"></i>limite 5 mg/L</span></div></div><p class="note" style="margin:0 14px 6px">Toque num tanque para ver os gráficos em detalhe.</p><div class="pcards">${cards}</div></div>`;
 }
 function data_alimentacao() {
-  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("food", "Alimento"), C("g", "Gramas", { num: 0 }), C("by", "Registado por")];
+  const cols = [C("t", "Data", { type: "date" }), C("tank", "Tanque", { tk: 1 }), C("sp", "Espécie"), C("food", "Alimento"), C("g", "Gramas", { num: 0 }), C("obs", "Observações", { wrap: 1 }), C("by", "Registado por")];
   const rows = [];
-  diaryDays().forEach(d => Object.keys(d.al || {}).forEach(id => { if (!tankOk(id)) return; const a = d.al[id], it = alItems(a); Object.keys(it).forEach(f => rows.push({ t: dayTs(d.d), tank: id, sp: sp(id), food: f, g: it[f], by: a.by || "" })); }));
+  diaryDays().forEach(d => Object.keys(d.al || {}).forEach(id => { if (!tankOk(id)) return; const a = d.al[id], it = alItems(a), K = Object.keys(it); K.forEach((f, i) => rows.push({ t: dayTs(d.d), tank: id, sp: sp(id), food: f, g: it[f], obs: i === 0 ? (a.obs || "") : "", by: a.by || "" })); if (!K.length && a && a.obs) rows.push({ t: dayTs(d.d), tank: id, sp: sp(id), food: "—", g: null, obs: a.obs, by: a.by || "" }); }));
   return { cols, rows };
 }
 function data_limpezas() {
@@ -605,7 +605,7 @@ function reproData(id, month) {
   const rows = [];
   for (let n = 1; n <= dim; n++) {
     const dd = byDay[n] || {}, r = (dd.r || {})[id] || {}, it = alItems((dd.al || {})[id]), X = D[n] || { trat: [], obs: [], obs2: [], lots: [], clean: false, dead: 0 };
-    const row = { dia: n, nInd: nInd(n), o2: r.o2 ?? null, sat: r.sat ?? null, temp: r.temp ?? null, food: {}, trat: X.trat.join("; "), mort: X.dead || null, obs: X.obs.join("; "), obs2: X.obs2.join("; "), clean: X.clean ? "✓" : "" };
+    const row = { dia: n, nInd: nInd(n), o2: r.o2 ?? null, sat: r.sat ?? null, temp: r.temp ?? null, food: {}, trat: X.trat.join("; "), mort: X.dead || null, obs: X.obs.concat(r.obs ? ["Parâm.: " + r.obs] : [], ((dd.al || {})[id] || {}).obs ? ["Alim.: " + dd.al[id].obs] : []).join("; "), obs2: X.obs2.join("; "), clean: X.clean ? "✓" : "" };
     foods.forEach(fd => row.food[fd] = it[fd] || null);
     if (X.lots.length) { let gV = 0, gI = 0, hasV = false, hasI = false, ovosV = 0, hasOV = false, gInc = 0, hasInc = false, esp = 0, hasE = false, lar = 0, hasL = false; const lupa = [], epg = [], ecl = [], sob = [];
       X.lots.forEach(([k, L]) => { const c = lotOf(L); if (L.gV != null) { gV += +L.gV; hasV = true; } if (L.gI != null) { gI += +L.gI; hasI = true; } if (c.viabLupa != null) lupa.push(c.viabLupa); const e = c.epg != null ? c.epg : (L.epg != null ? +L.epg : null); if (e != null) epg.push(e);

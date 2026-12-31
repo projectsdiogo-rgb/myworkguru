@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261223142225";
+var APP_VERSION="20261231144513";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -2024,13 +2024,13 @@ function renderDiaryBody(){
     B.innerHTML=salBarHTML()+'<p class="hint dr-hint">Grava sozinho ao passar ao campo seguinte. A cinzento: valor do dia anterior.</p>'+
       '<div class="oxy-head"><span>Tanque</span>'+OXY_F.map(function(f){return '<span>'+f.label+' <small>'+f.unit+'</small></span>'}).join("")+'<span></span></div>'+
       T.map(function(t){var sp=peek(t.id).species||"";
-        return '<div class="oxy-row" data-ot="'+t.id+'"><div class="oxy-t"><b>'+esc(t.label)+'</b>'+(sp?'<small>'+esc(sp)+'</small>':'')+'</div>'+
+        return '<div class="oxy-row" data-ot="'+t.id+'"><div class="oxy-t"><b>'+esc(t.label)+'</b>'+(sp?'<small>'+esc(sp)+'</small>':'')+(readOnly?'':'<button type="button" class="d-obsb">+ obs.</button>')+'</div>'+
           OXY_F.map(function(f){return '<input class="oxy-in" data-f="'+f.k+'" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="'+f.label+' '+esc(t.label)+'">'}).join("")+
-          '<span class="oxy-ok"></span></div>'}).join("");
+          '<span class="oxy-ok"></span>'+'<input class="d-obs" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Observações (ex.: enriquecimento, peixe agitado…)" hidden>'+'</div>'}).join("");
   } else {
     B.innerHTML='<p class="hint dr-hint">Escolha o alimento e escreva os gramas. Fica sugerido o último alimento dado a cada tanque; a cinzento, os gramas do dia anterior.'+(readOnly?'':' <button class="linkbtn" id="d-foods">Editar lista de alimentos</button>')+'</p>'+
       T.map(function(t){var sp=peek(t.id).species||"";
-        return '<div class="al-row" data-ot="'+t.id+'"><div class="oxy-t"><b>'+esc(t.label)+'</b>'+(sp?'<small>'+esc(sp)+'</small>':'')+'</div><div class="al-lines"></div><span class="oxy-ok"></span></div>'}).join("");
+        return '<div class="al-row" data-ot="'+t.id+'"><div class="oxy-t"><b>'+esc(t.label)+'</b>'+(sp?'<small>'+esc(sp)+'</small>':'')+(readOnly?'':'<button type="button" class="d-obsb">+ obs.</button>')+'</div><div class="al-lines"></div><span class="oxy-ok"></span><input class="d-obs" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Observações (ex.: enriquecimento, peixe agitado…)" hidden></div>'}).join("");
     var fb=$("d-foods");if(fb)fb.onclick=editFoods;
   }
   fillDiary(true);bindDiaryInputs();bindSalBar();
@@ -2047,7 +2047,7 @@ function fillDiary(force){
       var r=(dDay&&dDay.r||{})[id],p=(dPrev&&dPrev.r||{})[id];
       if(pt){if((pt<0&&!oxyHas(r))||(pt>0&&r&&r.t>=pt))row.dataset.pt="";else return}
       row.querySelectorAll(".oxy-in").forEach(function(el){var f=el.dataset.f;if(document.activeElement!==el)el.value=r&&r[f]!=null?fmtNum(r[f]):"";el.placeholder=p&&p[f]!=null?fmtNum(p[f]):""});
-      row.classList.toggle("saved",oxyHas(r));row.classList.toggle("low",oxyLow(r));
+      fillObs(row,r&&r.obs);row.classList.toggle("saved",oxyHas(r));row.classList.toggle("low",oxyLow(r));
       var ok=row.querySelector(".oxy-ok");ok.textContent=oxyLow(r)?"!":(oxyHas(r)?"✓":"");ok.title=r&&r.by?"Registado por "+r.by:"";
     } else {
       var a=(dDay&&dDay.al||{})[id],pa=alItems((dPrev&&dPrev.al||{})[id]),items=alItems(a);
@@ -2056,22 +2056,24 @@ function fillDiary(force){
       var L=row.querySelector(".al-lines"),keys=Object.keys(items),html;
       if(keys.length)html=keys.map(function(f){return alLineHtml(f,items[f],pa[f])}).join("");
       else{var pk=Object.keys(pa),f0=pk[0]||lastFood(id);html=pk.length?pk.map(function(f){return alLineHtml(f,null,pa[f])}).join(""):alLineHtml(f0,null,null)}
-      L.innerHTML=html+(readOnly?'':'<button class="linkbtn al-add">+ outro alimento</button>');
+      L.innerHTML=html+(readOnly?'':'<button class="linkbtn al-add">+ outro alimento</button>');fillObs(row,a&&a.obs);
       row.classList.toggle("saved",keys.length>0);
       var ok2=row.querySelector(".oxy-ok");ok2.textContent=keys.length?"✓":"";ok2.title=a&&a.by?"Registado por "+a.by:"";
       if(readOnly)row.querySelectorAll("input,select").forEach(function(i){i.disabled=true});
     }
   });
 }
+function fillObs(row,o){var el=row.querySelector(".d-obs"),b=row.querySelector(".d-obsb");if(!el)return;if(document.activeElement!==el)el.value=o||"";if(o)el.hidden=false;else if(document.activeElement!==el&&!el.dataset.open)el.hidden=true;if(b)b.hidden=!el.hidden;if(readOnly)el.disabled=true}
 function bindDiaryInputs(){
   var B=$("d-body");if(!B||B.dataset.bound)return;B.dataset.bound=1;
   function inputs(){return Array.prototype.slice.call(B.querySelectorAll(".oxy-in"))}
-  B.addEventListener("keydown",function(e){if(e.key!=="Enter"||!e.target.classList.contains("oxy-in"))return;e.preventDefault();var L=inputs(),i=L.indexOf(e.target),n=L[i+1];if(n){n.focus();n.select&&n.select()}else e.target.blur()});
+  B.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.classList.contains("d-obs")){e.preventDefault();e.target.blur();return}if(e.key!=="Enter"||!e.target.classList.contains("oxy-in"))return;e.preventDefault();var L=inputs(),i=L.indexOf(e.target),n=L[i+1];if(n){n.focus();n.select&&n.select()}else e.target.blur()});
   B.addEventListener("focusin",function(e){if(e.target.matches("input,select"))e.target.dataset.v=e.target.value});
   B.addEventListener("focusout",function(e){var el=e.target;if(!el.matches("input"))return;if(el.value===el.dataset.v)return;var row=el.closest("[data-ot]");if(dMode==="oxy")saveOxyRow(row);else saveAlRow(row)});
   B.addEventListener("change",function(e){if(!e.target.classList.contains("al-f"))return;var row=e.target.closest("[data-ot]"),g=e.target.parentNode.querySelector(".al-g");
     if(e.target.value)setLastFood(row.dataset.ot,e.target.value);if(g.value.trim())saveAlRow(row);else g.focus()});
   B.addEventListener("click",function(e){
+    if(e.target.classList.contains("d-obsb")){var o=e.target.closest("[data-ot]").querySelector(".d-obs");o.hidden=false;o.dataset.open=1;e.target.hidden=true;o.focus();return}
     if(e.target.classList.contains("al-add")){var L=e.target.parentNode;e.target.insertAdjacentHTML("beforebegin",alLineHtml("",null,null));L.querySelectorAll(".al-f")[L.querySelectorAll(".al-f").length-1].focus()}
     else if(e.target.classList.contains("al-x")){var row=e.target.closest("[data-ot]"),line=e.target.parentNode,had=line.querySelector(".al-g").value.trim();
       if(row.querySelectorAll(".al-line").length>1)line.remove();else{line.querySelector(".al-g").value=""}
@@ -2119,7 +2121,8 @@ function saveOxyRow(row){
   if(!canEditDay())return;
   var id=row.dataset.ot,rec={},any=false;
   row.querySelectorAll(".oxy-in").forEach(function(el){var v=readNum(el);rec[el.dataset.f]=v;if(v!=null)any=true});
-  var k=dDate,val=any?{o2:rec.o2,sat:rec.sat,temp:rec.temp,sp:peek(id).species||"",t:Date.now(),by:me?me.name:""}:null;
+  var ob=row.querySelector(".d-obs"),obs=ob?ob.value.trim():"";
+  var k=dDate,val=any||obs?{o2:rec.o2,sat:rec.sat,temp:rec.temp,obs:obs||null,sp:peek(id).species||"",t:Date.now(),by:me?me.name:""}:null;
   var upd={d:k,_mod:Date.now(),r:{}};upd.r[id]=val;row.dataset.pt=val?val.t:-1;
   writeDay(row,upd,BYID[id].label).then(function(){
     if(val&&oxyLow(val))toast(BYID[id].label+": oxigénio baixo ("+(val.o2!=null&&val.o2<5?fmtNum(val.o2)+" mg/L":fmtNum(val.sat)+" %")+")");
@@ -2134,7 +2137,8 @@ function saveAlRow(row){
   var id=row.dataset.ot,items={},any=false;
   row.querySelectorAll(".al-line").forEach(function(l){var f=l.querySelector(".al-f").value,g=readNum(l.querySelector(".al-g"));if(f&&g!=null&&g>0){items[f]=Math.round((items[f]||0)+g);any=true}});
   var old=alItems((dDay&&dDay.al||{})[id]);Object.keys(old).forEach(function(f){if(!(f in items))items[f]=null});
-  var t=Date.now(),upd={d:dDate,_mod:t,al:{}};upd.al[id]={items:items,t:t,by:me?me.name:""};row.dataset.pt=any?t:-1;
+  var ob=row.querySelector(".d-obs"),obs=ob?ob.value.trim():"";
+  var t=Date.now(),upd={d:dDate,_mod:t,al:{}};upd.al[id]={items:items,obs:obs||null,t:t,by:me?me.name:""};row.dataset.pt=any||obs?t:-1;
   Object.keys(items).forEach(function(f){if(items[f])setLastFood(id,f)});
   writeDay(row,upd,BYID[id].label);
 }
@@ -2232,9 +2236,10 @@ function scanPrompt(){
    "Alimentos possíveis (usa exatamente estes nomes quando corresponderem): "+F+".\n"+
    "A folha pode ser de um só dia (uma linha por tanque) ou de um só tanque ao longo do mês (uma linha por dia, com o tanque e o mês no cabeçalho). Neste segundo caso devolve uma linha por dia preenchido, com o tanque do cabeçalho e o campo \"data\" dessa linha (AAAA-MM-DD, usando o mês e o ano do cabeçalho); ignora dias sem valores e colunas calculadas.\n"+
    "Na coluna da alimentação pode aparecer escrito um número de 'bolas' (ex.: '2 bolas', '4 bol.', '3B'): é a ração "+bolaFood()+" (semi-húmida). Nesse caso devolve {\"nome\":\""+bolaFood()+"\",\"bolas\":N} em vez de gramas — a app converte (1 bola = 12,5 g).\n"+
+   "OBSERVAÇÕES: tudo o que estiver escrito e não seja um valor de O2/saturação/temperatura nem uma quantidade de um alimento da lista vai para observações, com as palavras da folha. Ex.: '80 + enriquecimento' na alimentação → alimento 80 g e \"obs_alimento\":\"enriquecimento\"; 'não comeu', 'sobrou ração', 'peixe agitado', 'água turva' também. Notas sobre os parâmetros ou o tanque vão em \"obs\". Não ponhas em observações o que já foi lido como valor.\n"+
    "Regras: lê apenas o que está escrito; não inventes valores; vírgula decimal = ponto; se um número estiver ilegível ou ambíguo, devolve o teu melhor palpite e põe o nome do campo em \"duvida\". Se a folha tiver data, devolve-a em AAAA-MM-DD.\n"+
    "Responde só com JSON neste formato:\n"+
-   "{\"data\":\"AAAA-MM-DD ou null\",\"linhas\":[{\"tanque\":\"R1\",\"data\":\"AAAA-MM-DD (só se cada linha for um dia)\",\"o2\":5.7,\"sat\":75.5,\"temp\":18.9,\"alimento\":[{\"nome\":\"7mmSH Sparos\",\"g\":800}],\"duvida\":[\"o2\"]}]}";
+   "{\"data\":\"AAAA-MM-DD ou null\",\"linhas\":[{\"tanque\":\"R1\",\"data\":\"AAAA-MM-DD (só se cada linha for um dia)\",\"o2\":5.7,\"sat\":75.5,\"temp\":18.9,\"alimento\":[{\"nome\":\"7mmSH Sparos\",\"g\":800}],\"obs_alimento\":\"enriquecimento\",\"obs\":null,\"duvida\":[\"o2\"]}]}";
 }
 /* Lista de modelos Gemini que aceitam imagens, do melhor para o pior (os nomes mudam com frequência).
    Se um estiver sobrecarregado, a leitura tenta o seguinte. */
@@ -2346,6 +2351,8 @@ function showScanReview(j,url){
     var key=(isD(l.data)?l.data:"")+"|"+id,r=rows[key]||{id:id,d:isD(l.data)?l.data:"",o2:null,sat:null,temp:null,al:{},dv:{}};
     ["o2","sat","temp"].forEach(function(k){var v=numOr(l[k]);if(v!=null)r[k]=v});
     (l.alimento||l.food||[]).forEach(function(a){var nb=numOr(a.bolas),g=nb!=null?Math.round(nb*BOLA_G*10)/10:numOr(a.g),n=nb!=null?bolaFood():normFood(a.nome||a.name);if(nb!=null&&g){r.bolas=r.bolas||{};r.bolas[n]=(r.bolas[n]||0)+nb}if(n&&g)r.al[n]=(r.al[n]||0)+g});
+    function addO(k,x){x=String(x||"").trim();if(!x||/^null$/i.test(x))return;r[k]=r[k]?(r[k].indexOf(x)<0?r[k]+"; "+x:r[k]):x}
+    addO("obsA",l.obs_alimento||l.obsAlimento);addO("obsR",l.obs);
     (l.duvida||l.doubt||[]).forEach(function(k){r.dv[k]=1});rows[key]=r});
   var ids=Object.keys(rows).sort(function(a,b){var x=rows[a],y=rows[b];return (x.d<y.d?-1:x.d>y.d?1:0)||byGroup(BYID[x.id],BYID[y.id])});
   var multi=ids.some(function(k){return rows[k].d});
@@ -2359,7 +2366,8 @@ function showScanReview(j,url){
     ids.map(function(key){var r=rows[key],id=r.id,fk=Object.keys(r.al);
       function inp(k,val){return '<input class="oxy-in'+(r.dv[k]?' doubt':'')+'" data-k="'+k+'" inputmode="decimal" value="'+v(val)+'">'}
       return '<div class="sc-row" data-ot="'+id+'" data-day="'+r.d+'"><b>'+esc(BYID[id].label)+(r.d?'<small class="sc-d">'+r.d.slice(8,10)+'/'+r.d.slice(5,7)+'</small>':'')+'</b>'+inp("o2",r.o2)+inp("sat",r.sat)+inp("temp",r.temp)+
-        '<div class="sc-al">'+(fk.length?fk.map(function(f){return '<div class="sc-ali"><span title="'+esc(f)+'">'+esc(f)+(r.bolas&&r.bolas[f]?' <em class="sc-bolas">'+String(r.bolas[f]).replace(".",",")+(r.bolas[f]===1?' bola':' bolas')+'</em>':'')+'</span><input class="oxy-in'+(r.dv.alimento||r.dv.g?' doubt':'')+'" data-f="'+esc(f)+'" inputmode="numeric" value="'+v(r.al[f])+'"></div>'}).join(""):'<span class="muted">—</span>')+'</div></div>'}).join("")+
+        '<div class="sc-al">'+(fk.length?fk.map(function(f){return '<div class="sc-ali"><span title="'+esc(f)+'">'+esc(f)+(r.bolas&&r.bolas[f]?' <em class="sc-bolas">'+String(r.bolas[f]).replace(".",",")+(r.bolas[f]===1?' bola':' bolas')+'</em>':'')+'</span><input class="oxy-in'+(r.dv.alimento||r.dv.g?' doubt':'')+'" data-f="'+esc(f)+'" inputmode="numeric" value="'+v(r.al[f])+'"></div>'}).join(""):'<span class="muted">—</span>')+'</div>'+
+        '<div class="sc-obs"><label><span>Obs. alimentação</span><input data-o="al" maxlength="200" placeholder="—" value="'+esc(r.obsA||"")+'"></label><label><span>Obs. parâmetros</span><input data-o="r" maxlength="200" placeholder="—" value="'+esc(r.obsR||"")+'"></label></div></div>'}).join("")+
     (unknown.length?'<p class="hint" style="color:var(--maint)">Não reconheci estes tanques: '+esc(unknown.join(", "))+'. Não serão gravados.</p>':'')+
     '<div class="row esave"><button class="btn" id="sc-ok" style="flex:1">Passar para a app</button><button class="btn ghost" id="sc-again">Outra fotografia</button></div>';
   openSheet("Valores lidos da folha",ids.length+(ids.length===1?" linha lida":" linhas lidas"),body,function(m){
@@ -2368,9 +2376,10 @@ function showScanReview(j,url){
       var day2=$("sc-usedate")&&$("sc-usedate").checked?sheetDate:day,U={},t=Date.now(),by=me?me.name:"",nO=0,nA=0;
       m.querySelectorAll(".sc-row").forEach(function(row){var id=row.dataset.ot,dk=row.dataset.day||day2,upd=U[dk]||(U[dk]={d:dk,_mod:t,r:{},al:{}}),rec={},any=false;
         row.querySelectorAll("[data-k]").forEach(function(el){var x=readNum(el);rec[el.dataset.k]=x;if(x!=null)any=true});
-        if(any){upd.r[id]={o2:rec.o2,sat:rec.sat,temp:rec.temp,sp:peek(id).species||"",t:t,by:by+" (folha)"};nO++}
+        var oR=(row.querySelector('[data-o="r"]').value||"").trim(),oA=(row.querySelector('[data-o="al"]').value||"").trim();
+        if(any||oR){upd.r[id]={o2:rec.o2,sat:rec.sat,temp:rec.temp,sp:peek(id).species||"",t:t,by:by+" (folha)"};if(oR)upd.r[id].obs=oR;if(any)nO++}
         var items={},anyA=false;row.querySelectorAll("[data-f]").forEach(function(el){var g=readNum(el);if(g!=null&&g>0){items[el.dataset.f]=Math.round(g*10)/10;anyA=true}});
-        if(anyA){upd.al[id]={items:items,t:t,by:by+" (folha)"};nA++;Object.keys(items).forEach(function(f){setLastFood(id,f)})}
+        if(anyA||oA){upd.al[id]={items:items,t:t,by:by+" (folha)"};if(oA)upd.al[id].obs=oA;}if(anyA){nA++;Object.keys(items).forEach(function(f){setLastFood(id,f)})}
       });
       if(!nO&&!nA){toast("Não há valores para gravar");return}
       var B=FB.writeBatch(FB.db),days=Object.keys(U).sort();days.forEach(function(dk){var u=U[dk];if(!Object.keys(u.r).length)delete u.r;if(!Object.keys(u.al).length)delete u.al;B.set(FB.doc(FB.db,"diario/"+dk),u,{merge:true})});try{days.forEach(function(dk){fichaLive(dk,U[dk].r,U[dk].al)})}catch(e){}
