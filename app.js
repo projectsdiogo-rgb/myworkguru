@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261231154731";
+var APP_VERSION="20261231160540";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -2347,6 +2347,9 @@ function runScan(file){
 function showScanReview(j,url){
   var rows={},unknown=[];
   var isD=function(x){return x&&/^\d{4}-\d{2}-\d{2}$/.test(x)};
+  /* datas lidas no futuro (ano ou mês mal lido) passam para o ano certo */
+  var tk0=todayKey();function fixD(x){if(!isD(x)||x<=tk0)return x;var y=+tk0.slice(0,4),c=y+x.slice(4);if(c>tk0)c=(y-1)+x.slice(4);return c}
+  if(j&&j.data)j.data=fixD(j.data);(j.linhas||j.rows||[]).forEach(function(l){if(l.data)l.data=fixD(l.data)});
   (j.linhas||j.rows||[]).forEach(function(l){var id=normTank(l.tanque||l.tank);if(!id){unknown.push(l.tanque||l.tank);return}
     var key=(isD(l.data)?l.data:"")+"|"+id,r=rows[key]||{id:id,d:isD(l.data)?l.data:"",o2:null,sat:null,temp:null,al:{},dv:{}};
     ["o2","sat","temp"].forEach(function(k){var v=numOr(l[k]);if(v!=null)r[k]=v});
@@ -2367,6 +2370,7 @@ function showScanReview(j,url){
   function v(x){return x==null?"":String(x).replace(".",",")}
   var body='<details class="sc-photo"><summary>Ver fotografia lida</summary><img src="'+url+'" alt=""></details>'+
     (multi?'<div class="ewarn">Folha com vários dias: cada linha vai para o seu dia.</div>':'')+(!multi&&sheetDate&&sheetDate!==day?'<div class="ewarn">A folha parece ser de <b>'+longDay(sheetDate)+'</b>. <label class="check" style="margin-top:6px"><input type="checkbox" id="sc-usedate" checked> Guardar nesse dia (e não em '+longDay(day)+')</label></div>':'')+
+    (!multi?'<div class="sc-dest" id="sc-dest"></div>':'')+
     '<p class="hint">Confira os valores lidos. Os que a leitura achou duvidosos estão a amarelo. Corrija o que for preciso e toque em <b>Passar para a app</b>.</p>'+
     '<div class="sc-head"><span>Tanque</span><span>O₂</span><span>Sat. %</span><span>Temp.</span><span>Alimento (g)</span></div>'+'<p class="hint" style="margin:2px 0 6px">"Bolas" = '+esc(bolaFood())+' · 1 bola = 12,5 g (já convertido).</p>'+
     ids.map(function(key){var r=rows[key],id=r.id,fk=Object.keys(r.al);
@@ -2378,6 +2382,8 @@ function showScanReview(j,url){
     '<div class="row esave"><button class="btn" id="sc-ok" style="flex:1">Passar para a app</button><button class="btn ghost" id="sc-again">Outra fotografia</button></div>';
   openSheet("Valores lidos da folha",ids.length+(ids.length===1?" linha lida":" linhas lidas"),body,function(m){
     $("sc-again").onclick=function(){closeSheet();startScan()};
+    function destTxt(){var el=$("sc-dest");if(!el)return;var dk=$("sc-usedate")&&$("sc-usedate").checked?sheetDate:day;el.innerHTML='Vai ficar gravado em <b>'+longDay(dk)+'</b>'}
+    destTxt();if($("sc-usedate"))$("sc-usedate").onchange=destTxt;
     $("sc-ok").onclick=function(){
       var day2=$("sc-usedate")&&$("sc-usedate").checked?sheetDate:day,U={},t=Date.now(),by=me?me.name:"",nO=0,nA=0;
       m.querySelectorAll(".sc-row").forEach(function(row){var id=row.dataset.ot,dk=row.dataset.day||day2,upd=U[dk]||(U[dk]={d:dk,_mod:t,r:{},al:{}}),rec={},any=false;
@@ -2388,10 +2394,11 @@ function showScanReview(j,url){
         var items={},anyA=false;row.querySelectorAll("[data-f]").forEach(function(el){var g=readNum(el);if(g!=null&&g>0){items[el.dataset.f]=Math.round(g*10)/10;anyA=true}});
         if(anyA||oA){upd.al[id]={t:t,by:by+" (folha)"};if(anyA)upd.al[id].items=items;if(oA)upd.al[id].obs=oA;}if(anyA){nA++;Object.keys(items).forEach(function(f){setLastFood(id,f)})}
       });
-      if(!nO&&!nA){toast("Não há valores para gravar");return}
+      var nOb=0;Object.keys(U).forEach(function(dk){nOb+=Object.keys(U[dk].r).length+Object.keys(U[dk].al).length});
+      if(!nO&&!nA&&!nOb){toast("Não há valores para gravar");return}
       var B=FB.writeBatch(FB.db),days=Object.keys(U).sort();days.forEach(function(dk){var u=U[dk];if(!Object.keys(u.r).length)delete u.r;if(!Object.keys(u.al).length)delete u.al;B.set(FB.doc(FB.db,"diario/"+dk),u,{merge:true})});try{days.forEach(function(dk){fichaLive(dk,U[dk].r,U[dk].al)})}catch(e){}
       setSave("saving","A guardar…");
-      B.commit().then(function(){idleSave();closeSheet();toast("Folha passada para a app: "+nO+" registos de oxigénio"+(nA?", "+nA+" de alimentação":"")+(days.length>1?" em "+days.length+" dias":""));var last=days[days.length-1];if(dOpen&&dDate!==last)openDiary(last)})
+      B.commit().then(function(){idleSave();closeSheet();toast("Folha gravada em "+days.map(function(dk){return dk.slice(8,10)+"/"+dk.slice(5,7)+"/"+dk.slice(0,4)}).join(", ")+": "+nO+" de oxigénio, "+nA+" de alimentação");var last=days[days.length-1];if(dOpen&&dDate!==last)openDiary(last)})
         .catch(function(e){idleSave();toast("Não foi possível guardar: "+(e&&e.code||e))});
     };
   });
