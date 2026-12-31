@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261231160540";
+var APP_VERSION="20261231163413";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -159,7 +159,7 @@ function startData(){
     unsubs.push(FB.onSnapshot(FB.collection(FB.db,c),function(snap){
       var changed=handleSnap(c,snap);
       loaded[c]=1;
-      if(!dataReady&&COLLS.every(function(x){return loaded[x]})){dataReady=true;render();checkSeed();ensureDToday();fichaCatchUp()}
+      if(!dataReady&&COLLS.every(function(x){return loaded[x]})){dataReady=true;render();checkSeed();ensureDToday();fichaCatchUp();setTimeout(checkFutureDiary,2500)}
       else if(changed)scheduleRender();
     },snapErr));
   });
@@ -1983,7 +1983,29 @@ function bindDBtn(){var b=$("d-open");if(b)b.onclick=function(){openDiary(todayK
 
 function fmtNum(v){return v==null?"":String(v).replace(".",",")}
 function readNum(el){var s=String(el.value).replace(",",".").trim();if(s==="")return null;var n=parseFloat(s);return isFinite(n)?Math.round(n*100)/100:null}
-function longDay(k){return new Date(k+"T12:00:00").toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long"})}
+function longDay(k){var o={weekday:"long",day:"numeric",month:"long"};if(k&&k.slice(0,4)!==todayKey().slice(0,4))o.year="numeric";return new Date(k+"T12:00:00").toLocaleDateString("pt-PT",o)}
+function fullDay(k){return new Date(k+"T12:00:00").toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+/* Registos gravados no futuro (data da folha mal lida, ex.: 2027): propõe passá-los para o mesmo dia do ano certo */
+var futChecked=false;
+function checkFutureDiary(){if(futChecked||readOnly)return;futChecked=true;var tk=todayKey();
+  FB.getDocs(FB.query(FB.collection(FB.db,"diario"),FB.where("d",">",tk))).then(function(snap){var L=[];
+    snap.forEach(function(d){var x=d.data();if(!x.d||!/^\d{4}-\d{2}-\d{2}$/.test(x.d))return;var y=+tk.slice(0,4),to=y+x.d.slice(4);if(to>tk)to=(y-1)+x.d.slice(4);
+      var n=Object.keys(x.r||{}).length+Object.keys(x.al||{}).length;if(n)L.push({from:x.d,to:to,data:x,n:n})});
+    if(!L.length)return;
+    openSheet("Registos com data no futuro","Provavelmente a data da folha foi mal lida",
+      '<p>Há registos diários gravados em dias que ainda não chegaram:</p><ul class="fut-l">'+L.map(function(f){return '<li><b>'+fullDay(f.from)+'</b> → '+fullDay(f.to)+' <small>('+f.n+' registos de tanques)</small></li>'}).join("")+'</ul>'+
+      '<p class="hint">Ao passar, juntam-se ao que já existe nesse dia (os valores da folha substituem os do mesmo tanque e campo) e o dia errado fica apagado.</p>'+
+      '<div class="row"><button class="btn" id="fut-ok" style="flex:1">Passar para o ano certo</button><button class="btn ghost" data-x>Agora não</button></div>',function(){
+      $("fut-ok").onclick=function(){$("fut-ok").disabled=true;
+        Promise.all(L.map(function(f){return FB.getDoc(FB.doc(FB.db,"diario/"+f.to)).then(function(s){return s.exists()?s.data():{}})})).then(function(T){
+          var B=FB.writeBatch(FB.db);
+          L.forEach(function(f,i){var cur=T[i]||{},F=f.data,up={d:f.to,_mod:Date.now(),r:{},al:{}};
+            Object.keys(F.r||{}).forEach(function(id){var a=F.r[id]||{},o=Object.assign({},(cur.r||{})[id]||{});Object.keys(a).forEach(function(k){if(a[k]!=null&&a[k]!=="")o[k]=a[k]});up.r[id]=o});
+            Object.keys(F.al||{}).forEach(function(id){var a=F.al[id]||{},c=(cur.al||{})[id]||{},o=Object.assign({},c,a);o.items=Object.assign({},c.items||{},a.items||{});up.al[id]=o});
+            if(!Object.keys(up.r).length)delete up.r;if(!Object.keys(up.al).length)delete up.al;
+            B.set(FB.doc(FB.db,"diario/"+f.to),up,{merge:true});B.delete(FB.doc(FB.db,"diario/"+f.from));try{fichaLive(f.to,up.r,up.al)}catch(e){}});
+          return B.commit()}).then(function(){closeSheet();toast("Registos passados para "+L.map(function(f){return f.to.slice(8,10)+"/"+f.to.slice(5,7)+"/"+f.to.slice(0,4)}).join(", "));if(dOpen)openDiary(L[L.length-1].to)})
+        .catch(function(e){$("fut-ok").disabled=false;toast("Não foi possível passar: "+(e&&e.code||e))})}})}).catch(function(){})}
 
 /* ---- Painel lateral ---- */
 function closeDiary(){var d=$("drawer");if(d){d.classList.remove("open");setTimeout(function(){if(!dOpen&&d.parentNode)d.remove()},250)}dOpen=false;if(dUnsub){dUnsub();dUnsub=null}document.body.classList.remove("drawer-on")}
@@ -2382,7 +2404,7 @@ function showScanReview(j,url){
     '<div class="row esave"><button class="btn" id="sc-ok" style="flex:1">Passar para a app</button><button class="btn ghost" id="sc-again">Outra fotografia</button></div>';
   openSheet("Valores lidos da folha",ids.length+(ids.length===1?" linha lida":" linhas lidas"),body,function(m){
     $("sc-again").onclick=function(){closeSheet();startScan()};
-    function destTxt(){var el=$("sc-dest");if(!el)return;var dk=$("sc-usedate")&&$("sc-usedate").checked?sheetDate:day;el.innerHTML='Vai ficar gravado em <b>'+longDay(dk)+'</b>'}
+    function destTxt(){var el=$("sc-dest");if(!el)return;var dk=$("sc-usedate")&&$("sc-usedate").checked?sheetDate:day;el.innerHTML='Vai ficar gravado em <b>'+fullDay(dk)+'</b>'}
     destTxt();if($("sc-usedate"))$("sc-usedate").onchange=destTxt;
     $("sc-ok").onclick=function(){
       var day2=$("sc-usedate")&&$("sc-usedate").checked?sheetDate:day,U={},t=Date.now(),by=me?me.name:"",nO=0,nA=0;
