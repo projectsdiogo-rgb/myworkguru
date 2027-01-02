@@ -1,0 +1,42 @@
+# Alertas de stock baixo das rações por email (MyWorkGuru)
+# Corre de hora a hora. Quando uma ração fica abaixo do "Aviso abaixo de (kg)", envia um email
+# aos utilizadores com "Recebe alertas por email" ligado na Equipa. Só volta a avisar a mesma ração
+# depois de ela voltar a ficar acima do mínimo.
+# Segredos necessários (Settings → Secrets and variables → Actions):
+#   FIREBASE_SA         — chave da conta de serviço do Firebase (JSON completo)
+#   GMAIL_USER          — endereço Gmail que envia os alertas
+#   GMAIL_APP_PASSWORD  — senha de app desse Gmail (16 letras)
+name: Alertas de stock
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: "Enviar um email de teste com o stock atual"
+        type: boolean
+        default: false
+
+concurrency:
+  group: stock-alerts
+  cancel-in-progress: false
+
+jobs:
+  alertas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dependências
+        run: npm install --no-save --no-audit --no-fund firebase-admin@12 nodemailer@6
+      - name: Verificar stock e enviar alertas
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          TESTE: ${{ inputs.teste }}
+        run: node tools/stock-alerts.mjs

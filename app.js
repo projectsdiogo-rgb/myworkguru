@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20270102130026";
+var APP_VERSION="20270102143702";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -2549,11 +2549,12 @@ function renderTeam(){
     var order={pending:0,admin:1,editor:2,viewer:3};L.sort(function(a,b){return(order[a.role]-order[b.role])||String(a.name).localeCompare(String(b.name),"pt")});
     var el=$("teamlist");if(!el)return;
     el.innerHTML=L.map(function(u){var self=u.uid===me.uid;
-      return '<div class="tm-u'+(u.role==="pending"?' pend':'')+'"><div class="tm-i"><b>'+esc(u.name||"(sem nome)")+(self?' (você)':'')+'</b><span>'+esc(u.email||"")+'</span><span class="tm-r r-'+u.role+'">'+ROLE_L[u.role]+'</span></div>'+
+      return '<div class="tm-u'+(u.role==="pending"?' pend':'')+'"><div class="tm-i"><b>'+esc(u.name||"(sem nome)")+(self?' (você)':'')+'</b><span>'+esc(u.email||"")+'</span><span class="tm-r r-'+u.role+'">'+ROLE_L[u.role]+'</span>'+(u.role!=="pending"&&u.email?'<label class="check tm-al"><input type="checkbox" data-al="'+u.uid+'"'+(u.alerts?' checked':'')+'> Recebe alertas por email (stock baixo)</label>':'')+'</div>'+
         (self?'':(u.role==="pending"
           ?'<div class="tm-a"><button class="btn sm" data-r="editor" data-u="'+u.uid+'">Aprovar editor</button><button class="btn ghost sm" data-r="viewer" data-u="'+u.uid+'">Só leitura</button><button class="btn ghost sm" data-del="'+u.uid+'">Recusar</button></div>'
           :'<div class="tm-a"><button class="btn ghost sm" data-r="'+(u.role==="editor"?'viewer':'editor')+'" data-u="'+u.uid+'">'+(u.role==="editor"?'Passar a só leitura':'Passar a editor')+'</button><button class="btn ghost sm" data-del="'+u.uid+'">Remover</button></div>'))+'</div>'}).join("")||'<p class="hint">Ainda não há utilizadores.</p>';
     el.querySelectorAll("[data-r]").forEach(function(b){b.onclick=function(){b.disabled=true;FB.updateDoc(FB.doc(FB.db,"users/"+b.dataset.u),{role:b.dataset.r}).then(function(){toast("Acesso atualizado");renderTeam()}).catch(function(e){b.disabled=false;toast("Erro: "+(e&&e.code||e))})}});
+    el.querySelectorAll("[data-al]").forEach(function(c){c.onchange=function(){c.disabled=true;FB.updateDoc(FB.doc(FB.db,"users/"+c.dataset.al),{alerts:c.checked}).then(function(){c.disabled=false;toast(c.checked?"Vai receber os alertas por email":"Deixa de receber alertas")}).catch(function(e){c.disabled=false;c.checked=!c.checked;toast("Erro: "+(e&&e.code||e))})}});
     el.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){if(!b.dataset.c){b.dataset.c=1;b.textContent="Confirmar";b.className="btn danger sm";return}FB.deleteDoc(FB.doc(FB.db,"users/"+b.dataset.del)).then(function(){toast("Acesso removido");renderTeam()}).catch(function(e){toast("Erro: "+(e&&e.code||e))})}});
   }).catch(function(e){var el=$("teamlist");if(el)el.innerHTML='<p class="auth-err">Erro: '+esc(e&&e.code||e)+'</p>'});
 }
