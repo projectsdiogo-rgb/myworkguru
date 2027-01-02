@@ -5,7 +5,8 @@
 import admin from "firebase-admin";
 import nodemailer from "nodemailer";
 
-const need = (k) => { const v = process.env[k]; if (!v) { console.error("Falta o segredo " + k); process.exit(1); } return v; };
+// enquanto os segredos não estiverem configurados, termina sem erro (para não gerar avisos de falha de hora a hora)
+const need = (k) => { const v = process.env[k]; if (!v) { console.log("Alertas ainda não configurados: falta o segredo " + k + "."); process.exit(0); } return v; };
 const sa = JSON.parse(need("FIREBASE_SA"));
 const GUSER = need("GMAIL_USER"), GPASS = need("GMAIL_APP_PASSWORD").replace(/\s+/g, "");
 const TEST = String(process.env.TESTE) === "true";
