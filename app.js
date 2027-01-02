@@ -2,7 +2,7 @@
 import {FB} from "./firebase.js";
 import {qrSvg} from "./qr.js";
 import {makeXlsx} from "./xlsx.js";
-var APP_VERSION="20261231163413";
+var APP_VERSION="20270102130026";
 "use strict";
 /* ================= Dados base ================= */
 var STATUSES=[
@@ -1114,7 +1114,7 @@ function openEggLots(id){
   var body='<p class="hint" style="margin-top:0">Cada desova tem a sua recolha. Se houver mais do que uma no mesmo dia, crie uma para cada, com a hora certa. Cada recolha segue o protocolo: viabilidade → incubação → taxa de eclosão → sobrevivência até à abertura da boca. Introduza os valores e a app faz as contas.</p>'+
     (readOnly?'':'<button class="btn spawn" id="el-new" style="width:100%;justify-content:center">'+EGG_ICON.replace('width="12" height="12"','width="16" height="16"')+' Nova desova (recolha de ovos)</button>')+
     (L.length?'<div class="el-list">'+L.map(function(x){var c=eggCalc(x);
-      return '<button class="el-item" data-el="'+x.id+'"><div class="el-d"><b>'+new Date(x.t).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"})+' <small style="font-weight:500;color:var(--muted)">'+new Date(x.t).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})+'</small></b><span>'+(lotOrdinal(id,x)?'<em class="ord">'+lotOrdinal(id,x)+'</em> ':'')+esc(x.phase||"")+'</span></div>'+
+      return '<button class="el-item" data-el="'+x.id+'"><div class="el-d"><b>'+new Date(x.t).toLocaleDateString("pt-PT",{day:"2-digit",month:"short"})+' <small style="font-weight:500;color:var(--muted)">'+new Date(x.t).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})+'</small></b><span>'+(lotOrdinal(id,x)?'<em class="ord">'+lotOrdinal(id,x)+'</em> ':'')+esc(x.phase||"")+((x.incs||[]).some(function(z){return z.to})?' · → '+esc(x.incs.filter(function(z){return z.to}).map(function(z){return z.to+(z.g!=null?" "+nf(z.g,1)+" g":"")}).join(", ")):"")+'</span></div>'+
         '<div class="el-k"><span>Viáveis</span><b class="'+rateCls(c.viab,70,50)+'">'+(c.viab!=null?nf(c.viab,0)+'%':'—')+'</b></div>'+
         '<div class="el-k"><span>Eclosão</span><b class="'+rateCls(c.tEcl,70,40)+'">'+(c.tEcl!=null?nf(c.tEcl,0)+'%':'—')+'</b></div>'+
         '<div class="el-k"><span>Sobrev.</span><b class="'+rateCls(c.tSob,60,30)+'">'+(c.tSob!=null?nf(c.tSob,0)+'%':'—')+'</b></div></button>'}).join("")+'</div>'
@@ -1145,6 +1145,9 @@ function openEggLot(id,lid,at){
   if(!L.id){toast("Recolha não encontrada");return}
   L.ecl=L.ecl||{counts:[]};L.sob=L.sob||{counts:[]};
   var EPG=(L.epgS||[]).map(function(x){return {w:x.w,n:x.n}});
+  /* incubadoras de destino: os ovos incubados podem ser divididos por várias (ex.: 200 g + 200 g) */
+  var INC=(L.incs&&L.incs.length?L.incs:(L.gInc!=null?[{to:"",g:L.gInc}]:[])).map(function(x){return {to:x.to||"",g:x.g}});if(!INC.length)INC.push({to:"",g:null});
+  var INCN={};TANKS.forEach(function(t){(peek(t.id).eggLots||[]).forEach(function(l){(l.incs||[]).forEach(function(x){if(x.to)INCN[x.to]=1})})});
   function v(x){return x==null?"":String(x).replace(".",",")}
   function F(idf,label,val,unit,ph){return '<div class="field"><label class="lbl" for="'+idf+'">'+label+(unit?' <small>('+unit+')</small>':'')+'</label><input id="'+idf+'" inputmode="decimal" autocomplete="off" value="'+v(val)+'"'+(ph?' placeholder="'+ph+'"':'')+'></div>'}
   function R(idr,label){return '<div class="er"><span>'+label+'</span><b id="'+idr+'">—</b></div>'}
@@ -1165,7 +1168,9 @@ function openEggLot(id,lid,at){
       F("e-epg","Ovos em 1 g (valor direto)",L.epgS&&L.epgS.length?"":L.epg,"contagem","Ex.: 1500")+F("e-gv","Ovos viáveis",L.gV,"g")+F("e-gi","Ovos inviáveis",L.gI,"g")+
     '</div><div class="eres">'+R("r-epg","Ovos em 1 g (média do dia)")+R("r-epgt",(spawnOf(id)?"Média do período de reprodução":"Média de todos os dias")+" · "+esc(BYID[id].label))+'<div id="r-epgdays"></div>'+R("r-epga","Média de todos os dias · todos os tanques")+R("r-viab","Viabilidade por peso")+R("r-ovosv","Nº estimado de ovos viáveis")+'</div></details>'+
     '<details class="estep"'+(isNew?'':' open')+'><summary><i>2</i>Incubação e desinfeção</summary><div class="formgrid">'+
-      F("e-ginc","Ovos incubados",L.gInc,"g","= viáveis")+F("e-vol2","Água para desinfeção",L.volH2O2,"L")+
+      '<div class="field full"><label class="lbl">Ovos incubados <small>— para onde vão (pode dividir por várias incubadoras)</small></label><div id="e-incs"></div>'+(readOnly?'':'<button type="button" class="btn ghost sm" id="e-incadd">+ Outra incubadora</button>')+'<div class="inc-sum" id="e-incsum"></div>'+
+        '<datalist id="inc-dl">'+Object.keys(INCN).sort().map(function(n){return '<option value="'+esc(n)+'">'}).join("")+'</datalist></div>'+
+      F("e-vol2","Água para desinfeção",L.volH2O2,"L")+
       F("e-ttank","Temperatura do tanque",L.tTank,"°C")+F("e-tinc","Temperatura da incubadora",L.tInc,"°C")+
     '</div><div class="eres">'+R("r-h2o2","H₂O₂ a usar (1 mL por litro)")+R("r-dt","Diferença de temperatura")+R("r-esp","Larvas esperadas após eclosão")+'</div>'+
     '<div class="ewarn" id="r-acl" hidden>⚠️ Diferença ≥ 0,5 °C: aclimatar os ovos à incubadora antes de os colocar.</div>'+
@@ -1184,7 +1189,7 @@ function openEggLot(id,lid,at){
     '<details class="eproto"><summary>Ver fórmulas usadas</summary><ul>'+
       '<li><b>Viabilidade à lupa</b> = ovos viáveis contados ÷ total de ovos contados × 100</li>'+
       '<li><b>Ovos em 1 g</b> = média de (nº de ovos contados ÷ peso da amostra) das pesagens do dia; as médias gerais são a média das médias diárias</li><li><b>Viabilidade por peso</b> = g viáveis ÷ (g viáveis + g inviáveis) × 100</li>'+
-      '<li><b>Larvas esperadas</b> = ovos em 1 g × g de ovos incubados</li>'+
+      '<li><b>Larvas esperadas</b> = ovos em 1 g × g de ovos incubados (soma de todas as incubadoras)</li>'+
       '<li><b>Larvas eclodidas</b> = média das pipetagens (por mL) × volume do balde (mL)</li>'+
       '<li><b>Taxa de eclosão</b> = larvas eclodidas ÷ larvas esperadas × 100</li>'+
       '<li><b>Total de larvas</b> = média das pipetagens × volume do balde (mL)</li>'+
@@ -1195,13 +1200,24 @@ function openEggLot(id,lid,at){
     function num(idf){var el=$(idf);if(!el)return null;var s=String(el.value).replace(",",".").trim();if(s==="")return null;var x=parseFloat(s);return isFinite(x)?x:null}
     function read(){
       var d=$("e-date").value;L.t=d?new Date(d).getTime()||L.t:L.t;L.phase=$("e-phase").value.trim();
-      L.cV=num("e-cv");L.cI=num("e-ci");L.epgS=EPG.slice();L.epg=num("e-epg");if(EPG.length)L.epg=Math.round(meanOf(EPG.map(function(x){return x.n/x.w}))*10)/10;L.gV=num("e-gv");L.gI=num("e-gi");L.gInc=num("e-ginc");L.volH2O2=num("e-vol2");L.tTank=num("e-ttank");L.tInc=num("e-tinc");
+      L.cV=num("e-cv");L.cI=num("e-ci");L.epgS=EPG.slice();L.epg=num("e-epg");if(EPG.length)L.epg=Math.round(meanOf(EPG.map(function(x){return x.n/x.w}))*10)/10;L.gV=num("e-gv");L.gI=num("e-gi");
+      L.incs=INC.filter(function(x){return x.g!=null||x.to}).map(function(x){var o={to:x.to};if(x.g!=null)o.g=x.g;return o});var sg=L.incs.reduce(function(p,x){return p+(x.g||0)},0);L.gInc=L.incs.some(function(x){return x.g!=null})?sg:null;if(!L.incs.length)delete L.incs;L.volH2O2=num("e-vol2");L.tTank=num("e-ttank");L.tInc=num("e-tinc");
       L.ecl={vol:num("e-evol"),counts:cntGet("e-ecnt")};
       L.sob={mouth:$("e-mouth").checked,vol:num("e-svol"),counts:cntGet("e-scnt")};
       L.notes=$("e-notes").value.trim();
     }
+    function incRender(){var el=$("e-incs");if(!el)return;var dis=readOnly?' disabled':'';
+      el.innerHTML=INC.map(function(x,i){return '<div class="inc-r"><input data-it="'+i+'" list="inc-dl" placeholder="Incubadora (ex.: Inc 3)" autocomplete="off" value="'+esc(x.to||"")+'"'+dis+'><div class="u"><input data-ig="'+i+'" inputmode="decimal" placeholder="'+(INC.length===1&&L.gV!=null?'= viáveis':'g')+'" autocomplete="off" value="'+(x.g!=null?String(x.g).replace(".",","):"")+'"'+dis+'><i>g</i></div>'+(readOnly||INC.length<2?'':'<button type="button" class="rdel" data-ix="'+i+'">×</button>')+'</div>'}).join("")}
+    function incSum(c){var el=$("e-incsum");if(!el)return;var rows=INC.filter(function(x){return x.g>0}),tot=rows.reduce(function(p,x){return p+x.g},0),gV=num("e-gv");
+      if(!rows.length){el.innerHTML=gV!=null?'Sem gramas: conta como incubados os '+nf(gV,1)+' g viáveis.':'';return}
+      el.innerHTML='Incubados <b>'+nf(tot,1)+' g</b>'+(rows.length>1?' em '+rows.length+' incubadoras':'')+(gV!=null?' de '+nf(gV,1)+' g viáveis'+(gV-tot>0.05?' · sobram '+nf(gV-tot,1)+' g':gV-tot<-0.05?' · <b style="color:var(--alert)">mais '+nf(tot-gV,1)+' g do que os viáveis</b>':''):'')+
+        (function(){var e=c?(c.epgMean!=null?c.epgMean:c.epg):null;return e!=null&&rows.length>1?'<br>'+rows.map(function(x){return esc(x.to||"—")+': ~'+nf(Math.round(e*x.g),0)+' larvas'}).join(" · "):''})()}
+    incRender();
+    $("e-incs").addEventListener("input",function(e){var t=e.target;if(t.dataset.it!=null)INC[+t.dataset.it].to=t.value.trim();else if(t.dataset.ig!=null){var x=parseFloat(String(t.value).replace(",","."));INC[+t.dataset.ig].g=isFinite(x)?x:null}});
+    $("e-incs").addEventListener("click",function(e){var b=e.target.closest("[data-ix]");if(!b)return;INC.splice(+b.dataset.ix,1);incRender();show()});
+    if($("e-incadd"))$("e-incadd").onclick=function(){INC.push({to:"",g:null});incRender();var el=$("e-incs").querySelector('[data-it="'+(INC.length-1)+'"]');if(el)el.focus();show()};
     function show(){
-      read();var c=eggCalc(L);
+      read();var c=eggCalc(L);incSum(c);
       function set(idr,txt,cls){var el=$(idr);if(el){el.textContent=txt;el.className=cls||""}}
       set("r-vlupa",c.viabLupa!=null?nf(c.viabLupa,1)+" %"+" ("+nf(c.cTot,0)+" ovos)":"—",rateCls(c.viabLupa,70,50));
       set("r-epg",c.epgN?nf(Math.round(c.epgMean),0)+" ovos/g ("+c.epgN+(c.epgN===1?" pesagem":" pesagens")+")":c.epg!=null?nf(Math.round(c.epg),0)+" ovos/g":"—");
